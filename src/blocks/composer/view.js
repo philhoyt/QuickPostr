@@ -10,6 +10,11 @@
  */
 import { createRoot } from '@wordpress/element';
 import Composer from './Composer.jsx';
+import { registerGeoExtension } from './extensions/geo.js';
+
+// Location is a first-party extension; registering it before the first render
+// means it is seeded with the rest, not a frame later.
+registerGeoExtension();
 
 document.querySelectorAll( '.quickpostr-composer-root' ).forEach( ( el ) => {
 	createRoot( el ).render( <Composer /> );

@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { createPost, fetchLinkPreview, buildQuickpostrFields } from './api.js';
+import { createPost, fetchLinkPreview } from './api.js';
 import { toRestDate, titleDateString } from './postDate.js';
 import { generateTitle } from './useAutoTitle.js';
 import { escapeAttr } from './photoContent.js';
@@ -32,10 +32,8 @@ function serializeLinkCard( attrs ) {
  *
  * Props:
  *   onSuccess (wpPost) => void
- *   geoData   {object} — location data from the composer root
  * @param {Object}                                                            root0
  * @param {(post: Object) => void}                                            root0.onSuccess
- * @param {Object}                                                            root0.geoData
  * @param {string}                                                            root0.postDate
  * @param {string}                                                            root0.title
  * @param {(title: string) => void}                                           root0.onTitleChange
@@ -44,7 +42,6 @@ function serializeLinkCard( attrs ) {
  */
 export default function LinkComposer( {
 	onSuccess,
-	geoData,
 	postDate,
 	title,
 	onTitleChange,
@@ -158,7 +155,6 @@ export default function LinkComposer( {
 				title: title.trim(),
 				status: defaultStatus,
 				meta: { _quickpostr_post: '1' },
-				...buildQuickpostrFields( geoData ),
 				...( collectExtensions?.() ?? {} ),
 				...( date ? { date } : {} ),
 			};
@@ -195,7 +191,6 @@ export default function LinkComposer( {
 		onSuccess,
 		collectExtensions,
 		bbAvailable,
-		geoData,
 		postDate,
 		title,
 		onTitleChange,

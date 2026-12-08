@@ -2,13 +2,7 @@ import { useState, useRef, useCallback, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { create, toHTMLString } from '@wordpress/rich-text';
 import { generateTitle } from './useAutoTitle.js';
-import {
-	createPost,
-	updatePost,
-	getDraft,
-	discardDraft,
-	buildQuickpostrFields,
-} from './api.js';
+import { createPost, updatePost, getDraft, discardDraft } from './api.js';
 import { toRestDate, titleDateString } from './postDate.js';
 import {
 	buildStatusContent,
@@ -218,10 +212,8 @@ function RichEditor( { placeholder, disabled, editorRef, onChange } ) {
  *
  * Props:
  *   onSuccess (wpPost) => void
- *   geoData   {object} — location data from the composer root
  * @param {Object}                                                            root0
  * @param {(post: Object) => void}                                            root0.onSuccess
- * @param {Object}                                                            root0.geoData
  * @param {string}                                                            root0.postDate
  * @param {string}                                                            root0.title
  * @param {(title: string) => void}                                           root0.onTitleChange
@@ -230,7 +222,6 @@ function RichEditor( { placeholder, disabled, editorRef, onChange } ) {
  */
 export default function TextComposer( {
 	onSuccess,
-	geoData,
 	postDate,
 	title,
 	onTitleChange,
@@ -374,7 +365,6 @@ export default function TextComposer( {
 					format: 'status',
 					tags: selectedTags,
 					categories: selectedCategories,
-					...buildQuickpostrFields( geoData ),
 					...( collectExtensions?.() ?? {} ),
 					...( date ? { date } : {} ),
 				};
@@ -389,7 +379,6 @@ export default function TextComposer( {
 					tags: selectedTags,
 					categories: selectedCategories,
 					meta: { _quickpostr_post: '1' },
-					...buildQuickpostrFields( geoData ),
 					...( collectExtensions?.() ?? {} ),
 					...( date ? { date } : {} ),
 				};
@@ -431,7 +420,6 @@ export default function TextComposer( {
 		onSuccess,
 		collectExtensions,
 		draftId,
-		geoData,
 		postDate,
 		title,
 		onTitleChange,

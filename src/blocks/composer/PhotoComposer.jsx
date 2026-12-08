@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useId } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { createPost, uploadMedia, buildQuickpostrFields } from './api.js';
+import { createPost, uploadMedia } from './api.js';
 import { toRestDate, titleDateString } from './postDate.js';
 import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
@@ -84,13 +84,11 @@ function validateImageFile( f ) {
  *
  * Props:
  *   onSuccess    (wpPost, mediaUrl) => void
- *   geoData      {object} — location data from Composer root
  *   postDate     {string} — datetime-local value, '' for "now"
  *   initialPhoto {object|null} — a pre-loaded photo (e.g. a PWA-shared image),
  *                in the library-pick shape { file, preview, mediaId, sourceUrl }
  * @param {Object}                                                            root0
  * @param {(post: Object, mediaUrl: string) => void}                          root0.onSuccess
- * @param {Object}                                                            root0.geoData
  * @param {string}                                                            root0.postDate
  * @param {Object|null}                                                       root0.initialPhoto
  * @param {string}                                                            root0.title
@@ -100,7 +98,6 @@ function validateImageFile( f ) {
  */
 export default function PhotoComposer( {
 	onSuccess,
-	geoData,
 	postDate,
 	initialPhoto,
 	title,
@@ -362,7 +359,6 @@ export default function PhotoComposer( {
 					tags: selectedTags,
 					categories: selectedCategories,
 					meta: { _quickpostr_post: '1' },
-					...buildQuickpostrFields( geoData ),
 					...( collectExtensions?.() ?? {} ),
 					...( date ? { date } : {} ),
 				};
@@ -401,7 +397,6 @@ export default function PhotoComposer( {
 					tags: selectedTags,
 					categories: selectedCategories,
 					meta: { _quickpostr_post: '1' },
-					...buildQuickpostrFields( geoData ),
 					...( collectExtensions?.() ?? {} ),
 					...( date ? { date } : {} ),
 				};

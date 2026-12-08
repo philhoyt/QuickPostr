@@ -29,7 +29,6 @@ const videoMuxr = config.videoMuxr ?? null;
  *   onSuccess (wpPost, mediaUrl) => void
  * @param {Object}                                                            root0
  * @param {(post: Object, mediaUrl: string) => void}                          root0.onSuccess
- * @param {Object}                                                            root0.geoData
  * @param {string}                                                            root0.postDate
  * @param {string}                                                            root0.title
  * @param {(title: string) => void}                                           root0.onTitleChange
@@ -38,7 +37,6 @@ const videoMuxr = config.videoMuxr ?? null;
  */
 export default function VideoComposer( {
 	onSuccess,
-	geoData,
 	postDate,
 	title,
 	onTitleChange,
@@ -273,7 +271,7 @@ export default function VideoComposer( {
 			const date = toRestDate( postDate );
 			const wpPost = await createPost( {
 				...baseFields,
-				...buildQuickpostrFields( geoData, muxIds ),
+				...buildQuickpostrFields( muxIds ),
 				...( collectExtensions?.() ?? {} ),
 				...( date ? { date } : {} ),
 			} );

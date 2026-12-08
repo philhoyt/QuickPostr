@@ -7,7 +7,6 @@ import VideoComposer from './VideoComposer.jsx';
 import LinkComposer from './LinkComposer.jsx';
 import DateChip from './components/DateChip.jsx';
 import { formatForDisplay } from './postDate.js';
-import GeoChip from './components/GeoChip.jsx';
 import TitleChip from './components/TitleChip.jsx';
 import usePwaShare from './usePwaShare.js';
 import useExtensions from './useExtensions.js';
@@ -17,6 +16,7 @@ import {
 	collectExtensionFields,
 	resetValues,
 	seedValues,
+	valueFor,
 } from './extensions/collect.js';
 
 const config = window.quickpostrConfig ?? {};
@@ -41,14 +41,6 @@ export default function Composer() {
 			setMode( 'photo' );
 		}
 	}, [ sharedPhoto ] );
-	const [ geoData, setGeoData ] = useState( {
-		lat: null,
-		lng: null,
-		place: '',
-		address: '',
-		active: false,
-	} );
-
 	// '' means "now" — no date param is sent unless the user picks one.
 	const [ postDate, setPostDate ] = useState( '' );
 
@@ -97,11 +89,12 @@ export default function Composer() {
 
 	// What every companion chip and tray sees of the composer. Read-only by
 	// design: a companion changes the post through its own value, not by
-	// reaching into the built-in chips.
+	// reaching into the built-in chips. Location is itself an extension
+	// (extensions/geo.js), so its value is read back out of the same map.
 	const extensionContext = {
 		mode,
 		text: composerState.text,
-		geo: geoData,
+		geo: valueFor( extensions, extValues, 'geo' ),
 		date: postDate,
 		busy: composerState.busy,
 	};
@@ -192,20 +185,6 @@ export default function Composer() {
 		setMode( nextMode );
 	}
 
-	function handleGeoLocationSelect( result ) {
-		setGeoData( { ...result, active: true } );
-	}
-
-	function handleGeoDismiss() {
-		setGeoData( {
-			lat: null,
-			lng: null,
-			place: '',
-			address: '',
-			active: false,
-		} );
-	}
-
 	return (
 		<div className="qp-composer">
 			<header className="qp-composer__header">
@@ -271,13 +250,6 @@ export default function Composer() {
 					isOpen={ openChip === 'date' }
 					onToggle={ () => toggleChip( 'date' ) }
 				/>
-				<GeoChip
-					geoData={ geoData }
-					onLocationSelect={ handleGeoLocationSelect }
-					onDismiss={ handleGeoDismiss }
-					isOpen={ openChip === 'geo' }
-					onToggle={ () => toggleChip( 'geo' ) }
-				/>
 				<ExtensionChips
 					extensions={ extensions }
 					extValues={ extValues }
@@ -326,7 +298,6 @@ export default function Composer() {
 				{ mode === 'status' && (
 					<TextComposer
 						onSuccess={ handleSuccess }
-						geoData={ geoData }
 						collectExtensions={ collectExtensions }
 						postDate={ postDate }
 						title={ titleOverride }
@@ -337,7 +308,6 @@ export default function Composer() {
 				{ mode === 'photo' && (
 					<PhotoComposer
 						onSuccess={ handleSuccess }
-						geoData={ geoData }
 						collectExtensions={ collectExtensions }
 						postDate={ postDate }
 						initialPhoto={ sharedPhoto }
@@ -349,7 +319,6 @@ export default function Composer() {
 				{ mode === 'video' && (
 					<VideoComposer
 						onSuccess={ handleSuccess }
-						geoData={ geoData }
 						collectExtensions={ collectExtensions }
 						postDate={ postDate }
 						title={ titleOverride }
@@ -360,7 +329,6 @@ export default function Composer() {
 				{ mode === 'link' && (
 					<LinkComposer
 						onSuccess={ handleSuccess }
-						geoData={ geoData }
 						collectExtensions={ collectExtensions }
 						postDate={ postDate }
 						title={ titleOverride }
