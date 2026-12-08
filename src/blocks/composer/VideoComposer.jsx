@@ -27,13 +27,14 @@ const videoMuxr = config.videoMuxr ?? null;
  *
  * Props:
  *   onSuccess (wpPost, mediaUrl) => void
- * @param {Object}                                              root0
- * @param {(post: Object, mediaUrl: string) => void}            root0.onSuccess
- * @param {Object}                                              root0.geoData
- * @param {string}                                              root0.postDate
- * @param {string}                                              root0.title
- * @param {(title: string) => void}                             root0.onTitleChange
- * @param {(state: {autoTitle: string, busy: boolean}) => void} root0.onStateChange
+ * @param {Object}                                                            root0
+ * @param {(post: Object, mediaUrl: string) => void}                          root0.onSuccess
+ * @param {Object}                                                            root0.geoData
+ * @param {string}                                                            root0.postDate
+ * @param {string}                                                            root0.title
+ * @param {(title: string) => void}                                           root0.onTitleChange
+ * @param {(state: {autoTitle: string, text: string, busy: boolean}) => void} root0.onStateChange
+ * @param {() => Object}                                                      root0.collectExtensions
  */
 export default function VideoComposer( {
 	onSuccess,
@@ -42,6 +43,7 @@ export default function VideoComposer( {
 	title,
 	onTitleChange,
 	onStateChange,
+	collectExtensions,
 } ) {
 	const [ file, setFile ] = useState( null );
 	const [ preview, setPreview ] = useState( null );
@@ -85,11 +87,12 @@ export default function VideoComposer( {
 		titleDateString( postDate )
 	);
 
-	// Keep the meta bar's title chip showing what PHP would generate, and let
-	// it disable itself while a submit is in flight.
+	// Keep the meta bar's title chip showing what PHP would generate, give
+	// companion extensions the current text, and let both disable themselves
+	// while a submit is in flight.
 	useEffect( () => {
-		onStateChange?.( { autoTitle, busy: submitting } );
-	}, [ autoTitle, submitting, onStateChange ] );
+		onStateChange?.( { autoTitle, text: caption, busy: submitting } );
+	}, [ autoTitle, caption, submitting, onStateChange ] );
 
 	// Revoke the object URL on unmount to avoid memory leaks.
 	useEffect( () => {
@@ -271,6 +274,7 @@ export default function VideoComposer( {
 			const wpPost = await createPost( {
 				...baseFields,
 				...buildQuickpostrFields( geoData, muxIds ),
+				...( collectExtensions?.() ?? {} ),
 				...( date ? { date } : {} ),
 			} );
 

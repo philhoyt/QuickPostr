@@ -88,14 +88,15 @@ function validateImageFile( f ) {
  *   postDate     {string} — datetime-local value, '' for "now"
  *   initialPhoto {object|null} — a pre-loaded photo (e.g. a PWA-shared image),
  *                in the library-pick shape { file, preview, mediaId, sourceUrl }
- * @param {Object}                                              root0
- * @param {(post: Object, mediaUrl: string) => void}            root0.onSuccess
- * @param {Object}                                              root0.geoData
- * @param {string}                                              root0.postDate
- * @param {Object|null}                                         root0.initialPhoto
- * @param {string}                                              root0.title
- * @param {(title: string) => void}                             root0.onTitleChange
- * @param {(state: {autoTitle: string, busy: boolean}) => void} root0.onStateChange
+ * @param {Object}                                                            root0
+ * @param {(post: Object, mediaUrl: string) => void}                          root0.onSuccess
+ * @param {Object}                                                            root0.geoData
+ * @param {string}                                                            root0.postDate
+ * @param {Object|null}                                                       root0.initialPhoto
+ * @param {string}                                                            root0.title
+ * @param {(title: string) => void}                                           root0.onTitleChange
+ * @param {(state: {autoTitle: string, text: string, busy: boolean}) => void} root0.onStateChange
+ * @param {() => Object}                                                      root0.collectExtensions
  */
 export default function PhotoComposer( {
 	onSuccess,
@@ -105,6 +106,7 @@ export default function PhotoComposer( {
 	title,
 	onTitleChange,
 	onStateChange,
+	collectExtensions,
 } ) {
 	// Unified per-photo state: { file, preview, mediaId, sourceUrl }
 	const [ photos, setPhotos ] = useState(
@@ -143,11 +145,12 @@ export default function PhotoComposer( {
 		titleDateString( postDate )
 	);
 
-	// Keep the meta bar's title chip showing what PHP would generate, and let
-	// it disable itself while a submit is in flight.
+	// Keep the meta bar's title chip showing what PHP would generate, give
+	// companion extensions the current text, and let both disable themselves
+	// while a submit is in flight.
 	useEffect( () => {
-		onStateChange?.( { autoTitle, busy: submitting } );
-	}, [ autoTitle, submitting, onStateChange ] );
+		onStateChange?.( { autoTitle, text: caption, busy: submitting } );
+	}, [ autoTitle, caption, submitting, onStateChange ] );
 
 	// Seed a pre-loaded photo (e.g. a PWA share) that resolves after mount.
 	// Only fills an empty composer so it never clobbers a user's own pick.
@@ -360,6 +363,7 @@ export default function PhotoComposer( {
 					categories: selectedCategories,
 					meta: { _quickpostr_post: '1' },
 					...buildQuickpostrFields( geoData ),
+					...( collectExtensions?.() ?? {} ),
 					...( date ? { date } : {} ),
 				};
 				wpPost = await createPost( baseFields );
@@ -398,6 +402,7 @@ export default function PhotoComposer( {
 					categories: selectedCategories,
 					meta: { _quickpostr_post: '1' },
 					...buildQuickpostrFields( geoData ),
+					...( collectExtensions?.() ?? {} ),
 					...( date ? { date } : {} ),
 				};
 				wpPost = await createPost( baseFields );
