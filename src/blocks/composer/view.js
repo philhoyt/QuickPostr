@@ -5,7 +5,7 @@
  * React and `@wordpress/rich-text` are externalized: the build's
  * view.asset.php lists wp-element, react-jsx-runtime and wp-rich-text as
  * dependencies, so the composer shares the React copy WordPress serves. A
- * companion built with @wordpress/scripts gets the same copy, which is what
+ * companion built with `@wordpress/scripts` gets the same copy, which is what
  * lets its chips use hooks inside the composer tree.
  */
 import { createRoot } from '@wordpress/element';

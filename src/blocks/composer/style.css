@@ -1148,6 +1148,20 @@
 	min-width: 0;
 }
 
+/*
+ * Companion trays: one full-width row per extension, between the meta bar and
+ * the body. Rendered only when a registered extension has a tray, so the
+ * composer looks the same as before with no companions active.
+ */
+.wp-block-quickpostr-composer .qp-composer__tray {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-width: 0;
+	padding: 0.5rem 1rem;
+	border-bottom: 1px solid var(--qp-border);
+}
+
 /* ── Chips (title / date / location) ────────────────────────────────────── */
 
 /*

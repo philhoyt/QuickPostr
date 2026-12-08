@@ -10,6 +10,14 @@ import { formatForDisplay } from './postDate.js';
 import GeoChip from './components/GeoChip.jsx';
 import TitleChip from './components/TitleChip.jsx';
 import usePwaShare from './usePwaShare.js';
+import useExtensions from './useExtensions.js';
+import ExtensionChips from './ExtensionChips.jsx';
+import ExtensionTray from './ExtensionTray.jsx';
+import {
+	collectExtensionFields,
+	resetValues,
+	seedValues,
+} from './extensions/collect.js';
 
 const config = window.quickpostrConfig ?? {};
 
@@ -55,10 +63,27 @@ export default function Composer() {
 	// effect to keep it current.
 	const [ composerState, setComposerState ] = useState( {
 		autoTitle: '',
+		text: '',
 		busy: false,
 	} );
 	const handleComposerState = useCallback( ( next ) => {
 		setComposerState( next );
+	}, [] );
+
+	// Companion extensions. Their values live here, like the title and date,
+	// so a chip's state survives a mode switch and every composer can send it.
+	// Seeding runs in an effect because a companion may register after mount.
+	const extensions = useExtensions();
+	const [ extValues, setExtValues ] = useState( {} );
+	useEffect( () => {
+		setExtValues( ( current ) => seedValues( extensions, current ) );
+	}, [ extensions ] );
+	const setExtValue = useCallback( ( name, value ) => {
+		setExtValues( ( current ) => ( {
+			...current,
+			[ name ]:
+				typeof value === 'function' ? value( current[ name ] ) : value,
+		} ) );
 	}, [] );
 
 	// Only one chip panel may be open at a time: they are absolutely positioned
@@ -69,6 +94,24 @@ export default function Composer() {
 	const toggleChip = useCallback( ( name ) => {
 		setOpenChip( ( current ) => ( current === name ? null : name ) );
 	}, [] );
+
+	// What every companion chip and tray sees of the composer. Read-only by
+	// design: a companion changes the post through its own value, not by
+	// reaching into the built-in chips.
+	const extensionContext = {
+		mode,
+		text: composerState.text,
+		geo: geoData,
+		date: postDate,
+		busy: composerState.busy,
+	};
+
+	// Handed to the active composer so the submit body carries every
+	// extension's serialized value under quickpostr_ext.
+	const collectExtensions = useCallback(
+		() => collectExtensionFields( extensions, extValues, mode ),
+		[ extensions, extValues, mode ]
+	);
 
 	// Clicking anywhere outside the meta bar closes whichever panel is open.
 	useEffect( () => {
@@ -114,9 +157,11 @@ export default function Composer() {
 		.toUpperCase();
 
 	function handleSuccess( wpPost ) {
-		// Never carry a chosen date or title over to the next post.
+		// Never carry a chosen date or title over to the next post. Extension
+		// values follow the same rule unless the companion asked to persist.
 		setPostDate( '' );
 		setTitleOverride( '' );
+		setExtValues( ( current ) => resetValues( extensions, current ) );
 		setOpenChip( null );
 
 		// A scheduled post will not appear in the theme's Query Loop yet, so
@@ -233,7 +278,25 @@ export default function Composer() {
 					isOpen={ openChip === 'geo' }
 					onToggle={ () => toggleChip( 'geo' ) }
 				/>
+				<ExtensionChips
+					extensions={ extensions }
+					extValues={ extValues }
+					setExtValue={ setExtValue }
+					openChip={ openChip }
+					toggleChip={ toggleChip }
+					context={ extensionContext }
+					configs={ config.extensions }
+				/>
 			</div>
+
+			<ExtensionTray
+				extensions={ extensions }
+				extValues={ extValues }
+				setExtValue={ setExtValue }
+				context={ extensionContext }
+				configs={ config.extensions }
+				hidden={ !! scheduledPost }
+			/>
 
 			{ scheduledPost && (
 				<div
@@ -264,6 +327,7 @@ export default function Composer() {
 					<TextComposer
 						onSuccess={ handleSuccess }
 						geoData={ geoData }
+						collectExtensions={ collectExtensions }
 						postDate={ postDate }
 						title={ titleOverride }
 						onTitleChange={ setTitleOverride }
@@ -274,6 +338,7 @@ export default function Composer() {
 					<PhotoComposer
 						onSuccess={ handleSuccess }
 						geoData={ geoData }
+						collectExtensions={ collectExtensions }
 						postDate={ postDate }
 						initialPhoto={ sharedPhoto }
 						title={ titleOverride }
@@ -285,6 +350,7 @@ export default function Composer() {
 					<VideoComposer
 						onSuccess={ handleSuccess }
 						geoData={ geoData }
+						collectExtensions={ collectExtensions }
 						postDate={ postDate }
 						title={ titleOverride }
 						onTitleChange={ setTitleOverride }
@@ -295,6 +361,7 @@ export default function Composer() {
 					<LinkComposer
 						onSuccess={ handleSuccess }
 						geoData={ geoData }
+						collectExtensions={ collectExtensions }
 						postDate={ postDate }
 						title={ titleOverride }
 						onTitleChange={ setTitleOverride }
