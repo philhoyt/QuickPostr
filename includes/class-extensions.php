@@ -65,6 +65,9 @@ class QuickPostr_Extensions {
 		// Priority 20: after post types and taxonomies (priority 10), so a
 		// companion's config callback can see its own terms.
 		add_action( 'init', array( $this, 'fire_registration' ), 20 );
+		// Priority 5: the first-party geo extension claims its name before any
+		// companion's callback runs on the default priority.
+		add_action( 'quickpostr_register_extensions', array( $this, 'register_geo' ), 5 );
 		add_action( 'rest_api_init', array( $this, 'register_field' ) );
 		// Priority 20: after QuickPostr::assign_source_terms() has set the
 		// title and source terms, so listeners see the finished post.
@@ -83,6 +86,31 @@ class QuickPostr_Extensions {
 		 * @since 0.21.0
 		 */
 		do_action( 'quickpostr_register_extensions' );
+	}
+
+	/**
+	 * Register location as a first-party extension when GeoTagr is active.
+	 *
+	 * QuickPostr owns this registration rather than GeoTagr so that GeoTagr
+	 * needs no release for the extension API to exist; it can take the
+	 * registration over later. The chip itself ships inside the composer
+	 * bundle, hence the composer's own script handle. The value shape and the
+	 * meta write are the legacy quickpostr_geo field's, so a post tagged
+	 * through either path ends up identical.
+	 */
+	public function register_geo(): void {
+		if ( ! function_exists( 'geo_tagr_get_post_meta' ) ) {
+			return;
+		}
+
+		self::register(
+			'geo',
+			array(
+				'script'        => 'quickpostr-composer-view',
+				'schema'        => QuickPostr_Rest::geo_schema(),
+				'save_callback' => array( new QuickPostr_Rest(), 'update_geo_field' ),
+			)
+		);
 	}
 
 	/**
