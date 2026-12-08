@@ -57,6 +57,15 @@ describe( 'geo extension', () => {
 		expect( registry.getExtensions() ).toEqual( [] );
 	} );
 
+	it( 'does not register when GeoTagr registers the extension itself', () => {
+		window.quickpostrConfig = {
+			geoTagrActive: true,
+			geoTagrRegistersExtension: true,
+		};
+		expect( geo.registerGeoExtension( window.quickpostr ) ).toBe( false );
+		expect( registry.getExtensions() ).toEqual( [] );
+	} );
+
 	it( 'registers as a persistent chip at priority 25', () => {
 		geo.registerGeoExtension( window.quickpostr );
 		const [ ext ] = registry.getExtensions();

@@ -65,8 +65,9 @@ class QuickPostr_Extensions {
 		// Priority 20: after post types and taxonomies (priority 10), so a
 		// companion's config callback can see its own terms.
 		add_action( 'init', array( $this, 'fire_registration' ), 20 );
-		// Priority 5: the first-party geo extension claims its name before any
-		// companion's callback runs on the default priority.
+		// Priority 5: the first-party geo fallback claims its name before any
+		// companion's callback runs on the default priority. It steps aside
+		// for a GeoTagr that registers geo itself.
 		add_action( 'quickpostr_register_extensions', array( $this, 'register_geo' ), 5 );
 		add_action( 'rest_api_init', array( $this, 'register_field' ) );
 		// Priority 20: after QuickPostr::assign_source_terms() has set the
@@ -89,17 +90,18 @@ class QuickPostr_Extensions {
 	}
 
 	/**
-	 * Register location as a first-party extension when GeoTagr is active.
+	 * Register location as a first-party extension for an older GeoTagr.
 	 *
-	 * QuickPostr owns this registration rather than GeoTagr so that GeoTagr
-	 * needs no release for the extension API to exist; it can take the
-	 * registration over later. The chip itself ships inside the composer
-	 * bundle, hence the composer's own script handle. The value shape and the
-	 * meta write are the legacy quickpostr_geo field's, so a post tagged
-	 * through either path ends up identical.
+	 * GeoTagr 0.11.0 and later register the geo extension themselves, with
+	 * their own chip script and save callback, and announce it through
+	 * geo_tagr_registers_quickpostr_extension(). This fallback exists for
+	 * GeoTagr versions before that: the chip ships inside the composer bundle,
+	 * hence the composer's own script handle, and the value shape and the meta
+	 * write are the legacy quickpostr_geo field's, so a post tagged through
+	 * either path ends up identical.
 	 */
 	public function register_geo(): void {
-		if ( ! function_exists( 'geo_tagr_get_post_meta' ) ) {
+		if ( ! function_exists( 'geo_tagr_get_post_meta' ) || self::geotagr_registers_itself() ) {
 			return;
 		}
 
@@ -111,6 +113,19 @@ class QuickPostr_Extensions {
 				'save_callback' => array( new QuickPostr_Rest(), 'update_geo_field' ),
 			)
 		);
+	}
+
+	/**
+	 * Whether the active GeoTagr provides the geo extension itself.
+	 *
+	 * GeoTagr 0.11.0 defines geo_tagr_registers_quickpostr_extension(); it
+	 * returns false when a site has turned that off, so the fallback here
+	 * steps back in.
+	 *
+	 * @return bool
+	 */
+	public static function geotagr_registers_itself(): bool {
+		return function_exists( 'geo_tagr_registers_quickpostr_extension' ) && geo_tagr_registers_quickpostr_extension();
 	}
 
 	/**

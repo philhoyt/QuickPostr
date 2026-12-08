@@ -1,6 +1,6 @@
 # Extending the composer
 
-Since 0.21.0 another plugin can add a control to the QuickPostr composer without touching QuickPostr's code. The companion registers an extension once in PHP and once in JS. It then gets a chip in the meta bar or a row above the body (or both), a slot in the submitted post data, and a server callback that saves its value. Location, through GeoTagr, is built on this API, so anything the location chip can do, your extension can do too.
+Since 0.21.0 another plugin can add a control to the QuickPostr composer without touching QuickPostr's code. The companion registers an extension once in PHP and once in JS. It then gets a chip in the meta bar or a row above the body (or both), a slot in the submitted post data, and a server callback that saves its value. Location is built on this API: GeoTagr 0.11.0 and later register their own Location chip through it, so anything the location chip can do, your extension can do too.
 
 This document is the contract. The fixture companion under `tests/fixtures/quickpostr-test-extension/` is a complete, minimal example of both halves.
 
@@ -41,7 +41,7 @@ add_action( 'quickpostr_register_extensions', function () {
 ### Registration
 
 - `quickpostr_register_extensions` fires on `init` at priority 20, after post types and taxonomies exist. Registering outside the action also works as long as it happens before `rest_api_init` or before the block renders.
-- The name must match `[a-z0-9-]+` and must be the same in PHP and JS. `title` and `date` are reserved. `geo` is taken by QuickPostr itself when GeoTagr is active.
+- The name must match `[a-z0-9-]+` and must be the same in PHP and JS. `title` and `date` are reserved. `geo` is taken when GeoTagr is active: by GeoTagr itself from 0.11.0, and by QuickPostr's built-in fallback chip with an older GeoTagr.
 - `quickpostr_register_extension()` returns `false` and raises a `_doing_it_wrong()` notice for a duplicate name, a bad name, a missing `script`, a `schema` without `type`, or a `save_callback` or `config` that is not callable. Nothing is registered in that case.
 - `quickpostr_get_extensions()` returns every registered extension keyed by name.
 - Register the script with `wp_register_script()` on `init`; QuickPostr enqueues it, and the style, when the composer renders. A handle that was never registered is skipped and logged under `WP_DEBUG`, and the PHP half keeps working without the chip.

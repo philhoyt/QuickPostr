@@ -111,6 +111,9 @@ QuickPostr adds suggested text covering all of this under Settings > Privacy > P
 
 == Changelog ==
 
+= 0.22.0 =
+* Changed the Location chip to come from GeoTagr when GeoTagr 0.11.0 or later is active. GeoTagr now registers the geo extension itself; QuickPostr's built-in chip stays as a fallback for older GeoTagr versions, and the quickpostr_geo field is unchanged.
+
 = 0.21.0 =
 * Added an extension API so companion plugins can add a chip or a row to the composer, send a value with the post, and save it on the server. See EXTENSIONS.md in the repository.
 * Added the quickpostr_ext write-only post field, validated against each extension's schema, and the quickpostr_post_saved action.
