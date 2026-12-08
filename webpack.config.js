@@ -10,6 +10,7 @@ const CopyPlugin = require( 'copy-webpack-plugin' );
  * references into build/blocks/<block-name>/.
  *
  * We add entries that auto-discovery won't pick up:
+ *   - extensions/registry.js — the companion registry the composer depends on
  *   - composer/view.js     — the front-end React app (named handle, not file:)
  *   - post-actions/view.js — vanilla JS view script (named handle)
  *   - share-post/view.js   — vanilla JS view script (named handle)
@@ -58,6 +59,10 @@ module.exports = {
 
 		return {
 			...discovered,
+			'extensions/registry': path.resolve(
+				__dirname,
+				'src/extensions/registry.js'
+			),
 			'blocks/composer/view': path.resolve(
 				__dirname,
 				'src/blocks/composer/view.js'

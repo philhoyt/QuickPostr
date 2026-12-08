@@ -82,10 +82,28 @@ class QuickPostr {
 				'version'      => QUICKPOSTR_VERSION,
 			);
 
+		$extensions_asset_file = QUICKPOSTR_PATH . 'build/extensions/registry.asset.php';
+		$extensions_asset      = file_exists( $extensions_asset_file )
+			? require $extensions_asset_file
+			: array(
+				'dependencies' => array(),
+				'version'      => QUICKPOSTR_VERSION,
+			);
+
+		// The registry must run before the composer and before every companion
+		// script, so both list it as a dependency; see src/extensions/registry.js.
+		wp_register_script(
+			'quickpostr-extensions',
+			QUICKPOSTR_URL . 'build/extensions/registry.js',
+			$extensions_asset['dependencies'],
+			$extensions_asset['version'],
+			array( 'in_footer' => true )
+		);
+
 		wp_register_script(
 			'quickpostr-composer-view',
 			QUICKPOSTR_URL . 'build/blocks/composer/view.js',
-			$composer_asset['dependencies'],
+			array_merge( array( 'quickpostr-extensions' ), $composer_asset['dependencies'] ),
 			$composer_asset['version'],
 			array( 'in_footer' => true )
 		);

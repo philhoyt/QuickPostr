@@ -80,6 +80,12 @@ $qp_config = array(
 	) : null,
 );
 
+// Companion extensions: their scripts and styles ride along with the composer,
+// and their config lands under quickpostrConfig.extensions keyed by name.
+$qp_extensions = new QuickPostr_Extensions();
+$qp_extensions->enqueue_assets();
+$qp_config['extensions'] = $qp_extensions->config_for_js();
+
 // Enqueue the WP media modal so PhotoComposer can open the library picker.
 wp_enqueue_media();
 
