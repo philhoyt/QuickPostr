@@ -33,7 +33,7 @@ A QuickPostr Slider block style for the Gallery block turns a gallery into a scr
 
 Installed as a web app on Android, QuickPostr appears in the share sheet. Sharing a photo to it opens the composer with that photo loaded.
 
-Companion plugins add more: GeoTagr (https://github.com/philhoyt/geotagr) adds a Location button to the composer, and VideoMuxr (https://github.com/philhoyt/VideoMuxr) sends video uploads to Mux for transcoding and hosted playback.
+Companion plugins add more: GeoTagr (https://github.com/philhoyt/geotagr) adds a Location button to the composer, and VideoMuxr (https://github.com/philhoyt/VideoMuxr) sends video uploads to Mux for transcoding and hosted playback. Any plugin can add its own control to the composer through the extension API.
 
 **Requirements**
 
@@ -96,6 +96,10 @@ Most desktop browsers have no `navigator.share()`. There the button opens a popo
 
 JPEG, PNG and WebP, when the server has the Imagick extension. HEIC, GIF and AVIF keep their metadata, as does every format on a server with only GD.
 
+= Can another plugin add a control to the composer? =
+
+Yes. A companion plugin registers an extension in PHP, with a schema for its value and a callback that saves it, and in JS, with a chip for the meta bar or a row above the body. The value is sent with the post and validated by WordPress before the post is created. The full contract, with a working example, is at https://github.com/philhoyt/QuickPostr/blob/main/EXTENSIONS.md.
+
 = What personal data does QuickPostr handle? =
 
 * Likes are stored as comments: the liker's user account and email when logged in, or the name and optional email they typed plus a one-way hash of their IP address when logged out. Likes appear in the WordPress personal data export and are removed by an erasure request (Tools > Export/Erase Personal Data). The like button also remembers liked posts in the visitor's browser (`localStorage`).
@@ -106,6 +110,11 @@ JPEG, PNG and WebP, when the server has the Imagick extension. HEIC, GIF and AVI
 QuickPostr adds suggested text covering all of this under Settings > Privacy > Policy Guide. Uninstalling removes all like records, pending shared uploads, the plugin's post meta, options and transients. Posts written through the composer are kept.
 
 == Changelog ==
+
+= 0.21.0 =
+* Added an extension API so companion plugins can add a chip or a row to the composer, send a value with the post, and save it on the server. See EXTENSIONS.md in the repository.
+* Added the quickpostr_ext write-only post field, validated against each extension's schema, and the quickpostr_post_saved action.
+* Changed the GeoTagr location chip to use the extension API. The quickpostr_geo field still works for older clients.
 
 = 0.20.3 =
 * Tested up to WordPress 7.2.

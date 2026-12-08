@@ -49,6 +49,10 @@ Link: paste a URL. With [Better Bookmarks](https://github.com/philhoyt/BetterBoo
 
 Every mode has category and tag pickers with typeahead and inline creation, a title field that shows the generated title as its placeholder, and a date control. A past date backdates the post; a future date schedules it, and the composer says so instead of reloading. With [GeoTagr](https://github.com/philhoyt/geotagr) active, a Location button detects the position with the browser Geolocation API or takes a typed address, using GeoTagr's configured geocoding provider.
 
+### Extensions
+
+Other plugins can add a control to the composer without changing QuickPostr. A companion registers an extension once in PHP, with a JSON Schema for its value and a callback that saves it, and once in JS, with a chip for the meta bar, a row above the body, or both. The value is sent with the post as `quickpostr_ext`, validated by core against the schema, and handed to the callback after the post is created. `quickpostr_post_saved` fires afterwards with the post and the saved values. Location, with GeoTagr, is built on this API. The contract is in [EXTENSIONS.md](EXTENSIONS.md); a complete minimal companion is in `tests/fixtures/quickpostr-test-extension/`.
+
 ### Sharing from a phone
 
 Installed as a web app on Android, QuickPostr registers as a share target. Sharing a photo to it opens the Composer Page with that photo loaded. The receiver is `POST /quickpostr-share/`; it accepts images only, refuses cross-site requests, allows 30 shares per user per hour (`quickpostr_share_rate_limit` filter), and deletes uploads that are not attached to a post within 24 hours (`quickpostr_pending_share_ttl` filter).
@@ -104,7 +108,7 @@ Likes are stored as comments: the user account and email for logged-in likers, o
 
 ## REST API
 
-Posts are created and edited through the core `/wp/v2/posts` routes, with QuickPostr's meta and taxonomy fields registered on them. The plugin's own `quickpostr/v1` namespace keeps:
+Posts are created and edited through the core `/wp/v2/posts` routes, with QuickPostr's meta and taxonomy fields registered on them. Three write-only fields are registered on the post resource: `quickpostr_ext` carries companion extension values keyed by extension name (see [EXTENSIONS.md](EXTENSIONS.md)), `quickpostr_video` carries VideoMuxr playback IDs, and `quickpostr_geo` is the pre-0.21.0 way to send a location, kept for older clients. The plugin's own `quickpostr/v1` namespace keeps:
 
 | Method | Route | Description |
 |---|---|---|
@@ -121,7 +125,7 @@ composer install
 
 npm run build        # production build
 npm start            # webpack watch
-npm run lint:js      # ESLint on src/blocks, src/gallery-slider and tests/e2e
+npm run lint:js      # ESLint on src/blocks, src/extensions, src/gallery-slider, tests/e2e and tests/fixtures
 npm run lint:css     # Stylelint on src/blocks/**/*.css
 npm run test:unit    # Jest
 npm run pot          # regenerate languages/quickpostr.pot (needs WP-CLI)
@@ -138,7 +142,7 @@ composer test:coverage    # integration suite with line coverage (wp-env with Xd
 The integration and E2E suites run in [`@wordpress/env`](https://www.npmjs.com/package/@wordpress/env) and need Docker. There are two environments on purpose: `WP_UnitTestCase` drops every table in the database it connects to, so PHPUnit never shares the E2E site.
 
 ```bash
-npm run env:start          # WordPress 7.1.3 on http://localhost:8888 with the plugin active
+npm run env:start          # WordPress 7.1.3 on http://localhost:8888 with the plugin and the fixture companion active
 npm run test:e2e           # Playwright specs in tests/e2e/specs (starts the environment if needed)
 npm run env:stop
 

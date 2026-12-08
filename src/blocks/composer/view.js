@@ -2,11 +2,19 @@
  * Front-end entry point.
  *
  * Mounts the React Composer into the block's wrapper div.
- * React and `@wordpress/rich-text` are bundled here — they are not
- * available as WordPress globals on the front end.
+ * React and `@wordpress/rich-text` are externalized: the build's
+ * view.asset.php lists wp-element, react-jsx-runtime and wp-rich-text as
+ * dependencies, so the composer shares the React copy WordPress serves. A
+ * companion built with `@wordpress/scripts` gets the same copy, which is what
+ * lets its chips use hooks inside the composer tree.
  */
 import { createRoot } from '@wordpress/element';
 import Composer from './Composer.jsx';
+import { registerGeoExtension } from './extensions/geo.js';
+
+// Location is a first-party extension; registering it before the first render
+// means it is seeded with the rest, not a frame later.
+registerGeoExtension();
 
 document.querySelectorAll( '.quickpostr-composer-root' ).forEach( ( el ) => {
 	createRoot( el ).render( <Composer /> );

@@ -52,42 +52,20 @@ export function createPost( fields ) {
 }
 
 /**
- * Build QuickPostr's namespaced write-only post fields.
+ * Build the quickpostr_video write-only post field.
  *
- * `quickpostr_geo` and `quickpostr_video` are registered on the core post
- * resource by QuickPostr_Rest::register_post_fields(), which writes the
- * protected _geo_tagr_* and _videomuxr_* meta that the core `meta` param
- * cannot reach. Spread the result into the fields passed to createPost() or
- * updatePost() — each key is omitted entirely when it has no data, so posts
- * without a location or a Mux upload send nothing extra.
+ * Registered on the core post resource by QuickPostr_Rest::register_post_fields(),
+ * it writes the protected _videomuxr_* meta that the core `meta` param cannot
+ * reach. Spread the result into the fields passed to createPost(): the key is
+ * omitted entirely when there is no Mux upload, so an ordinary video post
+ * sends nothing extra. Location travels in quickpostr_ext.geo instead; see
+ * extensions/geo.js.
  *
- * @param {Object|null} geoData — composer geo state { active, lat, lng, place, address }.
- * @param {Object|null} video   — { playbackId, assetId } when VideoMuxr handled the upload.
- * @return {Object} Zero, one or two namespaced field keys.
+ * @param {Object|null} video — { playbackId, assetId } when VideoMuxr handled the upload.
+ * @return {Object} Zero or one namespaced field key.
  */
-export function buildQuickpostrFields( geoData, video = null ) {
+export function buildQuickpostrFields( video = null ) {
 	const fields = {};
-
-	const hasCoords = geoData?.lat !== null && geoData?.lat !== undefined;
-	const hasPlace = !! geoData?.place?.trim();
-
-	if ( geoData?.active && ( hasCoords || hasPlace ) ) {
-		const geo = {};
-		// Coordinates are omitted rather than sent as null when geolocation
-		// failed: the field's schema types them as numbers, so null would fail
-		// validation, and a (float) cast of null would tag the post at 0,0.
-		if ( hasCoords ) {
-			geo.lat = geoData.lat;
-			geo.lng = geoData.lng;
-		}
-		if ( geoData.place ) {
-			geo.place = geoData.place;
-		}
-		if ( geoData.address ) {
-			geo.address = geoData.address;
-		}
-		fields.quickpostr_geo = geo;
-	}
 
 	if ( video?.playbackId ) {
 		fields.quickpostr_video = {

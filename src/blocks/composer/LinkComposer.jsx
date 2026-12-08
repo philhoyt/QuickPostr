@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { createPost, fetchLinkPreview, buildQuickpostrFields } from './api.js';
+import { createPost, fetchLinkPreview } from './api.js';
 import { toRestDate, titleDateString } from './postDate.js';
 import { generateTitle } from './useAutoTitle.js';
 import { escapeAttr } from './photoContent.js';
@@ -32,22 +32,21 @@ function serializeLinkCard( attrs ) {
  *
  * Props:
  *   onSuccess (wpPost) => void
- *   geoData   {object} — location data from the composer root
- * @param {Object}                                              root0
- * @param {(post: Object) => void}                              root0.onSuccess
- * @param {Object}                                              root0.geoData
- * @param {string}                                              root0.postDate
- * @param {string}                                              root0.title
- * @param {(title: string) => void}                             root0.onTitleChange
- * @param {(state: {autoTitle: string, busy: boolean}) => void} root0.onStateChange
+ * @param {Object}                                                            root0
+ * @param {(post: Object) => void}                                            root0.onSuccess
+ * @param {string}                                                            root0.postDate
+ * @param {string}                                                            root0.title
+ * @param {(title: string) => void}                                           root0.onTitleChange
+ * @param {(state: {autoTitle: string, text: string, busy: boolean}) => void} root0.onStateChange
+ * @param {() => Object}                                                      root0.collectExtensions
  */
 export default function LinkComposer( {
 	onSuccess,
-	geoData,
 	postDate,
 	title,
 	onTitleChange,
 	onStateChange,
+	collectExtensions,
 } ) {
 	const [ url, setUrl ] = useState( '' );
 	const [ preview, setPreview ] = useState( null );
@@ -73,11 +72,12 @@ export default function LinkComposer( {
 		titleDateString( postDate )
 	);
 
-	// Keep the meta bar's title chip showing what PHP would generate, and let
-	// it disable itself while a submit is in flight.
+	// Keep the meta bar's title chip showing what PHP would generate, give
+	// companion extensions the current text, and let both disable themselves
+	// while a submit is in flight.
 	useEffect( () => {
-		onStateChange?.( { autoTitle, busy: submitting } );
-	}, [ autoTitle, submitting, onStateChange ] );
+		onStateChange?.( { autoTitle, text: url, busy: submitting } );
+	}, [ autoTitle, url, submitting, onStateChange ] );
 
 	async function handleFetch() {
 		const trimmed = url.trim();
@@ -155,7 +155,7 @@ export default function LinkComposer( {
 				title: title.trim(),
 				status: defaultStatus,
 				meta: { _quickpostr_post: '1' },
-				...buildQuickpostrFields( geoData ),
+				...( collectExtensions?.() ?? {} ),
 				...( date ? { date } : {} ),
 			};
 			const wpPost = await createPost( baseFields );
@@ -189,8 +189,8 @@ export default function LinkComposer( {
 		submitting,
 		defaultStatus,
 		onSuccess,
+		collectExtensions,
 		bbAvailable,
-		geoData,
 		postDate,
 		title,
 		onTitleChange,

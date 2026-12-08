@@ -23,3 +23,5 @@ require_once dirname( __DIR__, 2 ) . '/includes/class-settings.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-rest.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-manifest.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-privacy.php';
+require_once dirname( __DIR__, 2 ) . '/includes/class-extensions.php';
+require_once dirname( __DIR__, 2 ) . '/includes/functions.php';

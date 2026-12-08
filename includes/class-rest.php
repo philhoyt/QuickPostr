@@ -77,23 +77,17 @@ class QuickPostr_Rest {
 	 * @return void
 	 */
 	public function register_post_fields(): void {
+		$geo_schema                = self::geo_schema();
+		$geo_schema['description'] = __( 'Deprecated since 0.21.0: send quickpostr_ext.geo instead. Location metadata written to GeoTagr post meta. Write-only.', 'quickpostr' );
+		$geo_schema['context']     = array();
+
 		register_rest_field(
 			'post',
 			'quickpostr_geo',
 			array(
 				'get_callback'    => null,
 				'update_callback' => array( $this, 'update_geo_field' ),
-				'schema'          => array(
-					'description' => __( 'Location metadata written to GeoTagr post meta. Write-only.', 'quickpostr' ),
-					'type'        => 'object',
-					'context'     => array(),
-					'properties'  => array(
-						'lat'     => array( 'type' => 'number' ),
-						'lng'     => array( 'type' => 'number' ),
-						'place'   => array( 'type' => 'string' ),
-						'address' => array( 'type' => 'string' ),
-					),
-				),
+				'schema'          => $geo_schema,
 			)
 		);
 
@@ -117,7 +111,25 @@ class QuickPostr_Rest {
 	}
 
 	/**
-	 * Write GeoTagr location meta from the quickpostr_geo field.
+	 * The shape of a location value: the legacy quickpostr_geo field and the
+	 * geo extension's slot in quickpostr_ext both use it.
+	 *
+	 * @return array
+	 */
+	public static function geo_schema(): array {
+		return array(
+			'type'       => 'object',
+			'properties' => array(
+				'lat'     => array( 'type' => 'number' ),
+				'lng'     => array( 'type' => 'number' ),
+				'place'   => array( 'type' => 'string' ),
+				'address' => array( 'type' => 'string' ),
+			),
+		);
+	}
+
+	/**
+	 * Write GeoTagr location meta from the quickpostr_geo field or the geo extension.
 	 *
 	 * Best-effort by design: this runs after wp_insert_post() has already
 	 * committed the post, so returning a WP_Error would fail the response and

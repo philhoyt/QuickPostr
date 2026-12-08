@@ -2,13 +2,7 @@ import { useState, useRef, useCallback, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { create, toHTMLString } from '@wordpress/rich-text';
 import { generateTitle } from './useAutoTitle.js';
-import {
-	createPost,
-	updatePost,
-	getDraft,
-	discardDraft,
-	buildQuickpostrFields,
-} from './api.js';
+import { createPost, updatePost, getDraft, discardDraft } from './api.js';
 import { toRestDate, titleDateString } from './postDate.js';
 import {
 	buildStatusContent,
@@ -218,22 +212,21 @@ function RichEditor( { placeholder, disabled, editorRef, onChange } ) {
  *
  * Props:
  *   onSuccess (wpPost) => void
- *   geoData   {object} — location data from the composer root
- * @param {Object}                                              root0
- * @param {(post: Object) => void}                              root0.onSuccess
- * @param {Object}                                              root0.geoData
- * @param {string}                                              root0.postDate
- * @param {string}                                              root0.title
- * @param {(title: string) => void}                             root0.onTitleChange
- * @param {(state: {autoTitle: string, busy: boolean}) => void} root0.onStateChange
+ * @param {Object}                                                            root0
+ * @param {(post: Object) => void}                                            root0.onSuccess
+ * @param {string}                                                            root0.postDate
+ * @param {string}                                                            root0.title
+ * @param {(title: string) => void}                                           root0.onTitleChange
+ * @param {(state: {autoTitle: string, text: string, busy: boolean}) => void} root0.onStateChange
+ * @param {() => Object}                                                      root0.collectExtensions
  */
 export default function TextComposer( {
 	onSuccess,
-	geoData,
 	postDate,
 	title,
 	onTitleChange,
 	onStateChange,
+	collectExtensions,
 } ) {
 	const editorRef = useRef( null );
 	const draftTimer = useRef( null );
@@ -265,11 +258,12 @@ export default function TextComposer( {
 		titleDateString( postDate )
 	);
 
-	// Keep the meta bar's title chip showing what PHP would generate, and let
-	// it disable itself while a submit is in flight.
+	// Keep the meta bar's title chip showing what PHP would generate, give
+	// companion extensions the current text, and let both disable themselves
+	// while a submit is in flight.
 	useEffect( () => {
-		onStateChange?.( { autoTitle, busy: submitting } );
-	}, [ autoTitle, submitting, onStateChange ] );
+		onStateChange?.( { autoTitle, text: plainText, busy: submitting } );
+	}, [ autoTitle, plainText, submitting, onStateChange ] );
 
 	// On mount: check for an existing draft.
 	useEffect( () => {
@@ -371,7 +365,7 @@ export default function TextComposer( {
 					format: 'status',
 					tags: selectedTags,
 					categories: selectedCategories,
-					...buildQuickpostrFields( geoData ),
+					...( collectExtensions?.() ?? {} ),
 					...( date ? { date } : {} ),
 				};
 				wpPost = await updatePost( draftId, draftFields );
@@ -385,7 +379,7 @@ export default function TextComposer( {
 					tags: selectedTags,
 					categories: selectedCategories,
 					meta: { _quickpostr_post: '1' },
-					...buildQuickpostrFields( geoData ),
+					...( collectExtensions?.() ?? {} ),
 					...( date ? { date } : {} ),
 				};
 				wpPost = await createPost( postFields );
@@ -424,8 +418,8 @@ export default function TextComposer( {
 		submitting,
 		defaultStatus,
 		onSuccess,
+		collectExtensions,
 		draftId,
-		geoData,
 		postDate,
 		title,
 		onTitleChange,

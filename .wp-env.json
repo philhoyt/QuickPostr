@@ -5,7 +5,8 @@
 	"port": 8888,
 	"testsEnvironment": false,
 	"mappings": {
-		"wp-content/plugins/quickpostr": "."
+		"wp-content/plugins/quickpostr": ".",
+		"wp-content/plugins/quickpostr-test-extension": "./tests/fixtures/quickpostr-test-extension"
 	},
 	"config": {
 		"WP_DEBUG": true,
@@ -13,6 +14,6 @@
 		"WP_DEBUG_DISPLAY": false
 	},
 	"lifecycleScripts": {
-		"afterStart": "npx --no -- wp-env run cli wp plugin activate quickpostr"
+		"afterStart": "npx --no -- wp-env run cli wp plugin activate quickpostr quickpostr-test-extension"
 	}
 }
