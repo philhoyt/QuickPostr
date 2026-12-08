@@ -28,6 +28,8 @@ require_once QUICKPOSTR_PATH . 'includes/class-settings.php';
 require_once QUICKPOSTR_PATH . 'includes/class-rest.php';
 require_once QUICKPOSTR_PATH . 'includes/class-manifest.php';
 require_once QUICKPOSTR_PATH . 'includes/class-privacy.php';
+require_once QUICKPOSTR_PATH . 'includes/class-extensions.php';
+require_once QUICKPOSTR_PATH . 'includes/functions.php';
 
 // Plugin Update Checker — GitHub release-based updates.
 $quickpostr_puc = QUICKPOSTR_PATH . 'lib/plugin-update-checker/plugin-update-checker.php';

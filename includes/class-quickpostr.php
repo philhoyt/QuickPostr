@@ -31,6 +31,7 @@ class QuickPostr {
 		( new QuickPostr_Rest() )->init();
 		( new QuickPostr_Manifest() )->init();
 		( new QuickPostr_Privacy() )->init();
+		( new QuickPostr_Extensions() )->init();
 
 		add_action( 'init', array( $this, 'register_taxonomy' ) );
 		add_action( 'init', array( $this, 'register_post_meta' ) );
