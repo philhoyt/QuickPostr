@@ -85,7 +85,7 @@ function rebuildSnapshot() {
  * Register an extension.
  *
  * @param {string} name       Extension name, [a-z0-9-]+. Must match the PHP registration.
- * @param {Object} definition See docs/extensions.md.
+ * @param {Object} definition See EXTENSIONS.md.
  * @return {boolean} False, with a console warning, when the definition is rejected.
  */
 export function registerExtension( name, definition ) {

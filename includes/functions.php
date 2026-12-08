@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Register a composer extension.
  *
  * Call from a callback on the quickpostr_register_extensions action. See
- * QuickPostr_Extensions::register() for the accepted $args and docs/extensions.md
+ * QuickPostr_Extensions::register() for the accepted $args and EXTENSIONS.md
  * for the full contract.
  *
  * @since 0.21.0

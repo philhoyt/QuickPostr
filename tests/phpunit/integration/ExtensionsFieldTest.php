@@ -2,7 +2,7 @@
 /**
  * Integration coverage for the quickpostr_ext field and the companion actions.
  *
- * The property under test is the contract docs/extensions.md promises a
+ * The property under test is the contract EXTENSIONS.md promises a
  * companion: a value that passes its schema reaches save_callback with the
  * post, one that fails never creates a post, a broken callback hurts only
  * itself, and quickpostr_post_saved reports what was actually saved.
