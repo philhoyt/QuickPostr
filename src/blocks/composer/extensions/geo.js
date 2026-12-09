@@ -2,12 +2,13 @@ import { __ } from '@wordpress/i18n';
 import GeoChip from '../components/GeoChip.jsx';
 
 /**
- * Location as a first-party extension.
+ * Location as a first-party extension, for GeoTagr versions before 0.11.0.
  *
  * GeoTagr's chip was the composer's first companion integration, hardcoded
- * into four files. It now goes through the same registry a third-party
- * companion uses, which keeps the API honest: anything the location chip
- * needs, every chip can have. The PHP half is QuickPostr_Extensions::register_geo().
+ * into four files. It then went through the same registry a third-party
+ * companion uses, and since GeoTagr 0.11.0 it ships with GeoTagr itself:
+ * `window.quickpostrConfig.geoTagrRegistersExtension` says so, and this
+ * fallback stands down. The PHP half is QuickPostr_Extensions::register_geo().
  */
 
 /** The value before a location is attached, and after it is cleared. */
@@ -87,7 +88,7 @@ function GeoExtensionChip( { value, setValue, isOpen, onToggle } ) {
 }
 
 /**
- * Register the geo extension when GeoTagr is active.
+ * Register the geo extension when GeoTagr is active and does not do so itself.
  *
  * Location keeps its place after the title and date chips (priority 25) and
  * persists across posts, as it did before it became an extension: publishing
@@ -101,7 +102,11 @@ export function registerGeoExtension(
 	registry = window.quickpostr,
 	config = window.quickpostrConfig
 ) {
-	if ( ! config?.geoTagrActive || ! registry ) {
+	if (
+		! config?.geoTagrActive ||
+		config?.geoTagrRegistersExtension ||
+		! registry
+	) {
 		return false;
 	}
 	return registry.registerExtension( 'geo', {

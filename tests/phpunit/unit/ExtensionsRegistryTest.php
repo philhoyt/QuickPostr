@@ -166,6 +166,29 @@ final class ExtensionsRegistryTest extends TestCase {
 		);
 	}
 
+	public function test_the_geo_fallback_registers_for_an_older_geotagr(): void {
+		Functions\when( 'geo_tagr_get_post_meta' )->justReturn( null );
+		Functions\when( 'geo_tagr_registers_quickpostr_extension' )->justReturn( false );
+		Functions\expect( '_doing_it_wrong' )->never();
+
+		( new QuickPostr_Extensions() )->register_geo();
+
+		$this->assertFalse( QuickPostr_Extensions::geotagr_registers_itself() );
+		$this->assertArrayHasKey( 'geo', QuickPostr_Extensions::all() );
+		$this->assertSame( 'quickpostr-composer-view', QuickPostr_Extensions::all()['geo']['script'] );
+	}
+
+	public function test_the_geo_fallback_stands_down_when_geotagr_registers_itself(): void {
+		Functions\when( 'geo_tagr_get_post_meta' )->justReturn( null );
+		Functions\when( 'geo_tagr_registers_quickpostr_extension' )->justReturn( true );
+		Functions\expect( '_doing_it_wrong' )->never();
+
+		( new QuickPostr_Extensions() )->register_geo();
+
+		$this->assertTrue( QuickPostr_Extensions::geotagr_registers_itself() );
+		$this->assertSame( array(), QuickPostr_Extensions::all(), 'GeoTagr owns the geo name now.' );
+	}
+
 	public function test_reset_forgets_everything(): void {
 		QuickPostr_Extensions::register( 'mood', $this->valid() );
 		QuickPostr_Extensions::reset();
