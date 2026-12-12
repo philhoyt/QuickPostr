@@ -1,5 +1,6 @@
-import { useState, useRef } from '@wordpress/element';
+import { useState, useRef, useEffect } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { speak } from '@wordpress/a11y';
 import useGeoLocation from '../hooks/useGeoLocation.js';
 import useNominatimSearch from '../hooks/useNominatimSearch.js';
 import { usesNominatim } from '../hooks/geocode.js';
@@ -144,6 +145,19 @@ export default function GeoChip( {
 	const { detect, loading: detecting } = useGeoLocation();
 	const { results, loading, hasSearched, search, clearResults } =
 		useNominatimSearch();
+
+	const noResults =
+		! loading && hasSearched && !! query.trim() && results.length === 0;
+
+	// A live region mounted together with its text is often not announced,
+	// so search status goes through speak()'s persistent region instead.
+	useEffect( () => {
+		if ( loading ) {
+			speak( __( 'Searching…', 'quickpostr' ) );
+		} else if ( noResults ) {
+			speak( __( 'No results found.', 'quickpostr' ) );
+		}
+	}, [ loading, noResults ] );
 	const toggleRef = useRef( null );
 	const searchRef = useRef( null );
 
@@ -266,19 +280,16 @@ export default function GeoChip( {
 			/>
 
 			{ loading && (
-				<p className="qp-geo-search__loading" aria-live="polite">
+				<p className="qp-geo-search__loading">
 					{ __( 'Searching…', 'quickpostr' ) }
 				</p>
 			) }
 
-			{ ! loading &&
-				hasSearched &&
-				query.trim() &&
-				results.length === 0 && (
-					<p className="qp-geo-search__no-results" aria-live="polite">
-						{ __( 'No results found.', 'quickpostr' ) }
-					</p>
-				) }
+			{ noResults && (
+				<p className="qp-geo-search__no-results">
+					{ __( 'No results found.', 'quickpostr' ) }
+				</p>
+			) }
 
 			<GeoResultsList results={ results } onSelect={ commit } />
 
