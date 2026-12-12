@@ -149,7 +149,10 @@ class QuickPostr {
 			QUICKPOSTR_URL . 'build/' . $relative . '.js',
 			array_merge( $extra_deps, $asset['dependencies'] ),
 			$asset['version'],
-			array( 'in_footer' => true )
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
 		);
 
 		if ( $translations ) {
