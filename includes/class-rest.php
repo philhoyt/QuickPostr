@@ -573,81 +573,12 @@ class QuickPostr_Rest {
 			);
 		}
 
-		if ( is_user_logged_in() ) {
-			$user_id    = get_current_user_id();
-			$comment_id = $this->get_user_like_comment_id( $post_id, $user_id );
+		$liked = is_user_logged_in()
+			? $this->toggle_user_like( $post_id )
+			: $this->add_anonymous_like_from_request( $post_id, $request );
 
-			if ( $comment_id ) {
-				wp_delete_comment( $comment_id, true );
-				$liked = false;
-			} else {
-				$quickpostr_user = wp_get_current_user();
-
-				// comment_author_email is set so core's personal-data exporter
-				// and eraser, which select comments by email, reach this row.
-				$inserted = wp_insert_comment(
-					array(
-						'comment_post_ID'      => $post_id,
-						'user_id'              => $user_id,
-						'comment_author'       => sanitize_text_field( $quickpostr_user->display_name ? $quickpostr_user->display_name : $quickpostr_user->user_login ),
-						'comment_author_email' => $quickpostr_user->user_email,
-						'comment_type'         => self::LIKE_COMMENT_TYPE,
-						'comment_content'      => $this->like_comment_content(),
-						'comment_approved'     => 1,
-					)
-				);
-				if ( ! $inserted ) {
-					return $this->like_failed_error();
-				}
-				$liked = true;
-			}
-
-			self::$user_like_cache[ $user_id ][ $post_id ] = $liked ? $this->get_user_like_comment_id( $post_id, $user_id, true ) : false;
-		} else {
-			$name  = (string) $request->get_param( 'name' );
-			$email = (string) $request->get_param( 'email' );
-			$ip    = $this->get_request_ip();
-
-			if ( ! $name ) {
-				return new \WP_Error(
-					'rest_missing_name',
-					esc_html__( 'Name is required to like this post.', 'quickpostr' ),
-					array( 'status' => 400 )
-				);
-			}
-
-			// Without an address there is nothing to dedupe or rate limit on
-			// beyond an email the client chooses, so an anonymous like cannot
-			// be bounded. Effectively unreachable under a real web server.
-			if ( '' === $ip ) {
-				return new \WP_Error(
-					'rest_like_unavailable',
-					esc_html__( 'Likes are unavailable right now.', 'quickpostr' ),
-					array( 'status' => 403 )
-				);
-			}
-
-			// The rate limit and the dedupe are both read-then-write. Holding
-			// a per-subject lock for the rest of this branch serialises one
-			// client's requests, so parallel requests cannot all pass the
-			// checks before the first insert lands. A request that finds the
-			// lock taken is the parallel one and gets the rate-limit answer.
-			$lock = self::like_lock_name( $ip );
-			if ( ! QuickPostr_Lock::acquire( $lock, self::LIKE_LOCK_TTL ) ) {
-				return $this->like_rate_limited_error();
-			}
-
-			try {
-				$result = $this->add_anonymous_like( $post_id, $name, $email, $ip );
-			} finally {
-				QuickPostr_Lock::release( $lock );
-			}
-
-			if ( $result instanceof \WP_Error ) {
-				return $result;
-			}
-
-			$liked = true;
+		if ( $liked instanceof \WP_Error ) {
+			return $liked;
 		}
 
 		return rest_ensure_response(
@@ -656,6 +587,94 @@ class QuickPostr_Rest {
 				'count' => $this->refresh_like_count( $post_id ),
 			)
 		);
+	}
+
+	/**
+	 * Like or unlike the post for the logged-in user.
+	 *
+	 * @param int $post_id The post ID.
+	 * @return bool|\WP_Error Whether the post is now liked.
+	 */
+	private function toggle_user_like( int $post_id ): bool|\WP_Error {
+		$user_id    = get_current_user_id();
+		$comment_id = $this->get_user_like_comment_id( $post_id, $user_id );
+
+		if ( $comment_id ) {
+			wp_delete_comment( $comment_id, true );
+			$liked = false;
+		} else {
+			$quickpostr_user = wp_get_current_user();
+
+			// comment_author_email is set so core's personal-data exporter
+			// and eraser, which select comments by email, reach this row.
+			$inserted = wp_insert_comment(
+				array(
+					'comment_post_ID'      => $post_id,
+					'user_id'              => $user_id,
+					'comment_author'       => sanitize_text_field( $quickpostr_user->display_name ? $quickpostr_user->display_name : $quickpostr_user->user_login ),
+					'comment_author_email' => $quickpostr_user->user_email,
+					'comment_type'         => self::LIKE_COMMENT_TYPE,
+					'comment_content'      => $this->like_comment_content(),
+					'comment_approved'     => 1,
+				)
+			);
+			if ( ! $inserted ) {
+				return $this->like_failed_error();
+			}
+			$liked = true;
+		}
+
+		self::$user_like_cache[ $user_id ][ $post_id ] = $liked ? $this->get_user_like_comment_id( $post_id, $user_id, true ) : false;
+
+		return $liked;
+	}
+
+	/**
+	 * Validate an anonymous like and record it under the client's lock.
+	 *
+	 * @param int              $post_id The post ID.
+	 * @param \WP_REST_Request $request The REST request.
+	 * @return true|\WP_Error True when the post is liked (now or already).
+	 */
+	private function add_anonymous_like_from_request( int $post_id, \WP_REST_Request $request ): bool|\WP_Error {
+		$name  = (string) $request->get_param( 'name' );
+		$email = (string) $request->get_param( 'email' );
+		$ip    = $this->get_request_ip();
+
+		if ( ! $name ) {
+			return new \WP_Error(
+				'rest_missing_name',
+				esc_html__( 'Name is required to like this post.', 'quickpostr' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		// Without an address there is nothing to dedupe or rate limit on
+		// beyond an email the client chooses, so an anonymous like cannot
+		// be bounded. Effectively unreachable under a real web server.
+		if ( '' === $ip ) {
+			return new \WP_Error(
+				'rest_like_unavailable',
+				esc_html__( 'Likes are unavailable right now.', 'quickpostr' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		// The rate limit and the dedupe are both read-then-write. Holding
+		// a per-subject lock for the rest of this branch serialises one
+		// client's requests, so parallel requests cannot all pass the
+		// checks before the first insert lands. A request that finds the
+		// lock taken is the parallel one and gets the rate-limit answer.
+		$lock = self::like_lock_name( $ip );
+		if ( ! QuickPostr_Lock::acquire( $lock, self::LIKE_LOCK_TTL ) ) {
+			return $this->like_rate_limited_error();
+		}
+
+		try {
+			return $this->add_anonymous_like( $post_id, $name, $email, $ip );
+		} finally {
+			QuickPostr_Lock::release( $lock );
+		}
 	}
 
 	/**
