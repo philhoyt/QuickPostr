@@ -130,7 +130,6 @@ function RichEditor( { placeholder, disabled, editorRef, onChange } ) {
 		const empty = el.innerText.trim() === '';
 		setIsEmpty( empty );
 		setFormats( readFormatState( el ) );
-		// Read normalized HTML via @wordpress/rich-text.
 		const rawHtml = empty ? '' : el.innerHTML;
 		const value = create( { html: rawHtml } );
 		onChange( toHTMLString( { value } ) );
@@ -265,7 +264,6 @@ export default function TextComposer( {
 		onStateChange?.( { autoTitle, text: plainText, busy: submitting } );
 	}, [ autoTitle, plainText, submitting, onStateChange ] );
 
-	// On mount: check for an existing draft.
 	useEffect( () => {
 		getDraft()
 			.then( ( draft ) => {
@@ -357,7 +355,6 @@ export default function TextComposer( {
 			const date = toRestDate( postDate );
 
 			if ( draftId ) {
-				// Publish the auto-saved draft.
 				const draftFields = {
 					title: title.trim(),
 					content,
@@ -370,7 +367,6 @@ export default function TextComposer( {
 				};
 				wpPost = await updatePost( draftId, draftFields );
 			} else {
-				// No draft: create a new post.
 				const postFields = {
 					title: title.trim(),
 					content,
@@ -387,7 +383,6 @@ export default function TextComposer( {
 
 			onSuccess?.( wpPost );
 
-			// Reset.
 			clearTimeout( draftTimer.current );
 			if ( editorRef.current ) {
 				editorRef.current.innerHTML = '';
