@@ -516,7 +516,7 @@ class QuickPostr_Rest {
 
 				// comment_author_email is set so core's personal-data exporter
 				// and eraser, which select comments by email, reach this row.
-				wp_insert_comment(
+				$inserted = wp_insert_comment(
 					array(
 						'comment_post_ID'      => $post_id,
 						'user_id'              => $user_id,
@@ -527,6 +527,9 @@ class QuickPostr_Rest {
 						'comment_approved'     => 1,
 					)
 				);
+				if ( ! $inserted ) {
+					return $this->like_failed_error();
+				}
 				$liked = true;
 			}
 
@@ -610,7 +613,7 @@ class QuickPostr_Rest {
 		// visitor's name lives only in comment_author, which core's eraser
 		// anonymises — it is not repeated in comment_content. The hash goes in
 		// with the row (comment_meta) so no request sees the row without it.
-		wp_insert_comment(
+		$inserted = wp_insert_comment(
 			array(
 				'comment_post_ID'      => $post_id,
 				'comment_author'       => $name,
@@ -622,7 +625,20 @@ class QuickPostr_Rest {
 			)
 		);
 
-		return true;
+		return $inserted ? true : $this->like_failed_error();
+	}
+
+	/**
+	 * The 500 answer when the like row could not be written.
+	 *
+	 * @return \WP_Error
+	 */
+	private function like_failed_error(): \WP_Error {
+		return new \WP_Error(
+			'rest_like_failed',
+			esc_html__( 'Your like could not be saved. Please try again.', 'quickpostr' ),
+			array( 'status' => 500 )
+		);
 	}
 
 	/**

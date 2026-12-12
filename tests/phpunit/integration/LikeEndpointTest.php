@@ -199,6 +199,28 @@ final class LikeEndpointTest extends QuickPostrTestCase {
 		\QuickPostr_Lock::release( 'test-lock' );
 	}
 
+	/**
+	 * ARC-05 (2026-12-11 audit): a like that was not written must not answer
+	 * liked: true.
+	 */
+	public function test_a_failed_insert_is_an_error_not_a_like(): void {
+		global $wpdb;
+		$comments = $wpdb->comments;
+		// An empty query makes wpdb::query() return false, so the comment
+		// insert fails the way a database error would.
+		add_filter(
+			'query',
+			static fn( $query ) => str_starts_with( $query, "INSERT INTO `{$comments}`" ) ? '' : $query
+		);
+
+		$anonymous = $this->like( array( 'name' => 'Ada' ) );
+		$this->assertSame( 500, $anonymous->get_status() );
+		$this->assertSame( 'rest_like_failed', $anonymous->get_data()['code'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( 500, $this->like()->get_status() );
+	}
+
 	public function test_the_raw_ip_is_never_stored(): void {
 		$this->like( array( 'name' => 'Ada' ) );
 
