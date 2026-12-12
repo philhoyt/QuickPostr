@@ -26,6 +26,20 @@
         <exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
     </rule>
 
+    <!-- Readability limits: warn past these, fail past the absolute values. -->
+    <rule ref="Generic.Metrics.CyclomaticComplexity">
+        <properties>
+            <property name="complexity" value="10"/>
+            <property name="absoluteComplexity" value="20"/>
+        </properties>
+    </rule>
+    <rule ref="Generic.Metrics.NestingLevel">
+        <properties>
+            <property name="nestingLevel" value="4"/>
+            <property name="absoluteNestingLevel" value="6"/>
+        </properties>
+    </rule>
+
     <!-- Minimum PHP version -->
     <config name="testVersion" value="8.1-"/>
 
