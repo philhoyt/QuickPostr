@@ -206,8 +206,9 @@
 	transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
+/* Transparent outline, not none: forced-colors mode draws it and drops the shadow. */
 .qp-like-modal__input:focus {
-	outline: none;
+	outline: 2px solid transparent;
 	border-color: #e11d48;
 	box-shadow: 0 0 0 2px #e11d48;
 }
