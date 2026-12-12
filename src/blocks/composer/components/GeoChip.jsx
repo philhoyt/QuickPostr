@@ -4,6 +4,103 @@ import useGeoLocation from '../hooks/useGeoLocation.js';
 import useNominatimSearch from '../hooks/useNominatimSearch.js';
 import { usesNominatim } from '../hooks/geocode.js';
 import MetaChip from './MetaChip.jsx';
+import { geoErrorMessage, resultLabel } from './geoFormat.js';
+
+/**
+ * Search field and button. Searching runs on Enter or the button only.
+ *
+ * @param {Object}                      props
+ * @param {{current: HTMLElement|null}} props.inputRef      Ref for the field, focused as the panel opens.
+ * @param {string}                      props.query         Current query.
+ * @param {boolean}                     props.loading       Whether a search is in flight.
+ * @param {(event: Event) => void}      props.onQueryChange Field change handler.
+ * @param {() => void}                  props.onSearch      Run the search.
+ */
+function GeoSearchForm( {
+	inputRef,
+	query,
+	loading,
+	onQueryChange,
+	onSearch,
+} ) {
+	function handleKeyDown( event ) {
+		if ( event.key === 'Enter' ) {
+			event.preventDefault();
+			onSearch();
+		}
+	}
+
+	return (
+		<div className="qp-geo-search">
+			<input
+				ref={ inputRef }
+				type="search"
+				className="qp-geo-search__input"
+				placeholder={ __( 'Search for a place…', 'quickpostr' ) }
+				value={ query }
+				onChange={ onQueryChange }
+				onKeyDown={ handleKeyDown }
+				aria-label={ __( 'Search location', 'quickpostr' ) }
+				enterKeyHint="search"
+			/>
+			<button
+				type="button"
+				className="qp-geo-search__button"
+				onClick={ onSearch }
+				disabled={ ! query.trim() || loading }
+			>
+				{ __( 'Search', 'quickpostr' ) }
+			</button>
+		</div>
+	);
+}
+
+/**
+ * Search results as buttons, plus the OpenStreetMap attribution Nominatim's
+ * usage policy requires wherever its results are shown.
+ *
+ * @param {Object}              props
+ * @param {Array<Object>}       props.results  Geocoding results.
+ * @param {(r: Object) => void} props.onSelect Commit a result.
+ */
+function GeoResultsList( { results, onSelect } ) {
+	if ( results.length === 0 ) {
+		return null;
+	}
+
+	return (
+		<>
+			<ul
+				className="qp-geo-search__results"
+				aria-label={ __( 'Location suggestions', 'quickpostr' ) }
+			>
+				{ results.map( ( result, index ) => (
+					<li key={ index } className="qp-geo-search__result">
+						<button
+							type="button"
+							className="qp-geo-search__result-btn"
+							onClick={ () => onSelect( result ) }
+						>
+							{ resultLabel( result ) }
+						</button>
+					</li>
+				) ) }
+			</ul>
+			{ usesNominatim() && (
+				<p className="qp-geo-search__attribution">
+					{ '© ' }
+					<a
+						href="https://www.openstreetmap.org/copyright"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{ __( 'OpenStreetMap contributors', 'quickpostr' ) }
+					</a>
+				</p>
+			) }
+		</>
+	);
+}
 
 /**
  * Location control for the composer meta bar.
@@ -76,32 +173,7 @@ export default function GeoChip( {
 		try {
 			commit( await detect() );
 		} catch ( err ) {
-			let message = __(
-				'Could not detect your location. Search for a place instead.',
-				'quickpostr'
-			);
-			if ( err?.code === 1 ) {
-				message = __(
-					'Location permission denied. Search for a place instead.',
-					'quickpostr'
-				);
-			} else if ( err?.code === 2 ) {
-				message = __(
-					'Location unavailable. Search for a place instead.',
-					'quickpostr'
-				);
-			} else if ( err?.code === 3 ) {
-				message = __(
-					'Location request timed out. Search for a place instead.',
-					'quickpostr'
-				);
-			} else if ( err?.message === 'geolocation-unavailable' ) {
-				message = __(
-					'Geolocation is not supported by your browser. Search for a place instead.',
-					'quickpostr'
-				);
-			}
-			setError( message );
+			setError( geoErrorMessage( err ) );
 		}
 	}
 
@@ -122,13 +194,6 @@ export default function GeoChip( {
 				? { lat: geoData.lat, lng: geoData.lng }
 				: null;
 		search( query, bias );
-	}
-
-	function handleSearchKeyDown( event ) {
-		if ( event.key === 'Enter' ) {
-			event.preventDefault();
-			runSearch();
-		}
 	}
 
 	function handleUseTypedName() {
@@ -192,27 +257,13 @@ export default function GeoChip( {
 				</p>
 			) }
 
-			<div className="qp-geo-search">
-				<input
-					ref={ searchRef }
-					type="search"
-					className="qp-geo-search__input"
-					placeholder={ __( 'Search for a place…', 'quickpostr' ) }
-					value={ query }
-					onChange={ handleSearchChange }
-					onKeyDown={ handleSearchKeyDown }
-					aria-label={ __( 'Search location', 'quickpostr' ) }
-					enterKeyHint="search"
-				/>
-				<button
-					type="button"
-					className="qp-geo-search__button"
-					onClick={ runSearch }
-					disabled={ ! query.trim() || loading }
-				>
-					{ __( 'Search', 'quickpostr' ) }
-				</button>
-			</div>
+			<GeoSearchForm
+				inputRef={ searchRef }
+				query={ query }
+				loading={ loading }
+				onQueryChange={ handleSearchChange }
+				onSearch={ runSearch }
+			/>
 
 			{ loading && (
 				<p className="qp-geo-search__loading" aria-live="polite">
@@ -229,48 +280,7 @@ export default function GeoChip( {
 					</p>
 				) }
 
-			{ results.length > 0 && (
-				<ul
-					className="qp-geo-search__results"
-					aria-label={ __( 'Location suggestions', 'quickpostr' ) }
-				>
-					{ results.map( ( result, index ) => {
-						const shortAddress = result.address
-							.split( ',' )
-							.slice( 0, 2 )
-							.join( ',' )
-							.trim();
-						const optionLabel =
-							result.place && result.place !== shortAddress
-								? `${ result.place } — ${ shortAddress }`
-								: shortAddress;
-						return (
-							<li key={ index } className="qp-geo-search__result">
-								<button
-									type="button"
-									className="qp-geo-search__result-btn"
-									onClick={ () => commit( result ) }
-								>
-									{ optionLabel }
-								</button>
-							</li>
-						);
-					} ) }
-				</ul>
-			) }
-
-			{ results.length > 0 && usesNominatim() && (
-				<p className="qp-geo-search__attribution">
-					{ '© ' }
-					<a
-						href="https://www.openstreetmap.org/copyright"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{ __( 'OpenStreetMap contributors', 'quickpostr' ) }
-					</a>
-				</p>
-			) }
+			<GeoResultsList results={ results } onSelect={ commit } />
 
 			{ query.trim() && (
 				<button
