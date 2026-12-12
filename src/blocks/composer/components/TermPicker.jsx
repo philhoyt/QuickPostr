@@ -1,11 +1,7 @@
-import {
-	useState,
-	useEffect,
-	useRef,
-	useCallback,
-	useId,
-} from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { useState, useEffect, useRef, useId } from '@wordpress/element';
+import { deriveOptions, stepIndex } from './termOptions.js';
+import TermListbox from './TermListbox.jsx';
+import useTermSearch from '../hooks/useTermSearch.js';
 
 /**
  * Typeahead picker for one flat taxonomy, with inline term creation.
@@ -47,34 +43,29 @@ export default function TermPicker( {
 	chipModifier = '',
 } ) {
 	const [ input, setInput ] = useState( '' );
-	const [ suggestions, setSuggestions ] = useState( [] );
 	const [ names, setNames ] = useState( {} ); // id → name
 	const [ open, setOpen ] = useState( false );
 	const [ creating, setCreating ] = useState( false );
-	const [ searching, setSearching ] = useState( false );
 	const [ popular, setPopular ] = useState( [] );
 	const [ activeIndex, setActiveIndex ] = useState( -1 );
 
-	const timer = useRef( null );
 	const wrapperRef = useRef( null );
 	const inputRef = useRef( null );
 	const listRef = useRef( null );
-	// Bumped per search so a slow response can't overwrite a newer one.
-	const requestRef = useRef( 0 );
 
 	const inputId = useId();
 	const listId = useId();
 
 	const { search, create, get, getPopular } = api;
+	const { suggestions, searching, searchFor, clearSuggestions } =
+		useTermSearch( search );
 
-	// Fetch the popular terms once on mount.
 	useEffect( () => {
 		getPopular()
 			.then( ( results ) => setPopular( results ) )
 			.catch( () => {} );
 	}, [ getPopular ] );
 
-	// Resolve names for any pre-selected ids.
 	useEffect( () => {
 		selected.forEach( ( id ) => {
 			if ( ! names[ id ] ) {
@@ -107,45 +98,15 @@ export default function TermPicker( {
 
 	// ── What the list shows ───────────────────────────────────────────────────
 
-	const typed = input.trim();
-	const typedLc = typed.toLowerCase();
-
-	// Below the search threshold the list is the popular terms, narrowed by
-	// whatever has been typed so far — otherwise a single character left the
-	// full unfiltered list sitting there.
-	const showPopular = typed.length < 2;
-	const source = showPopular
-		? popular.filter( ( term ) =>
-				term.name.toLowerCase().includes( typedLc )
-			)
-		: suggestions;
-	const available = source.filter(
-		( term ) => ! selected.includes( term.id )
-	);
-
-	const exactMatch = showPopular
-		? null
-		: suggestions.find( ( term ) => term.name.toLowerCase() === typedLc );
-	const alreadyAdded =
-		! showPopular &&
-		( exactMatch
-			? selected.includes( exactMatch.id )
-			: Object.values( names ).some(
-					( name ) => name.toLowerCase() === typedLc
-				) );
-	const canCreate =
-		! showPopular && ! searching && ! alreadyAdded && ! exactMatch;
-
-	// The navigable rows, in render order. The header and the "Already added"
-	// notice are not in here — neither can be chosen.
-	const options = [
-		...available.map( ( term ) => ( { type: 'term', term } ) ),
-		...( canCreate ? [ { type: 'create' } ] : [] ),
-	];
-
-	const hasRows =
-		options.length > 0 ||
-		( ! showPopular && ( alreadyAdded || searching ) );
+	const { typed, showPopular, exactMatch, alreadyAdded, options, hasRows } =
+		deriveOptions( {
+			input,
+			popular,
+			suggestions,
+			selected,
+			names,
+			searching,
+		} );
 	const listOpen = open && hasRows;
 	// Guards the gap between a keystroke shrinking the list and the next render.
 	const active = activeIndex < options.length ? activeIndex : -1;
@@ -171,41 +132,13 @@ export default function TermPicker( {
 		setOpen( true );
 	}
 
-	const handleInput = useCallback(
-		( event ) => {
-			const value = event.target.value;
-			setInput( value );
-			setOpen( true );
-			setActiveIndex( -1 );
-			clearTimeout( timer.current );
-
-			if ( value.trim().length < 2 ) {
-				// Abandon any in-flight search so its result cannot land after
-				// the field has already dropped back to the popular list.
-				requestRef.current += 1;
-				setSuggestions( [] );
-				setSearching( false );
-				return;
-			}
-
-			setSearching( true );
-			timer.current = setTimeout( async () => {
-				const requestId = ( requestRef.current += 1 );
-				try {
-					const results = await search( value.trim() );
-					if ( requestId === requestRef.current ) {
-						setSuggestions( results );
-					}
-				} catch ( _ ) {
-				} finally {
-					if ( requestId === requestRef.current ) {
-						setSearching( false );
-					}
-				}
-			}, 250 );
-		},
-		[ search ]
-	);
+	function handleInput( event ) {
+		const value = event.target.value;
+		setInput( value );
+		setOpen( true );
+		setActiveIndex( -1 );
+		searchFor( value );
+	}
 
 	function addTerm( term ) {
 		if ( ! selected.includes( term.id ) ) {
@@ -213,7 +146,7 @@ export default function TermPicker( {
 			onChange( [ ...selected, term.id ] );
 		}
 		setInput( '' );
-		setSuggestions( [] );
+		clearSuggestions();
 		close();
 		setTimeout( () => inputRef.current?.focus(), 0 );
 	}
@@ -243,42 +176,61 @@ export default function TermPicker( {
 		}
 	}
 
+	// Down/Up step through the list, wrapping; the first press only opens it.
+	function moveActive( step ) {
+		if ( ! listOpen ) {
+			setOpen( true );
+			return;
+		}
+		if ( options.length === 0 ) {
+			return;
+		}
+		setActiveIndex( ( current ) =>
+			stepIndex( current, step, options.length )
+		);
+	}
+
+	function jumpTo( event, index ) {
+		if ( listOpen && options.length > 0 ) {
+			event.preventDefault();
+			setActiveIndex( index );
+		}
+	}
+
+	function handleEnter( event ) {
+		// Checked before anything else: arrowing through the popular list and
+		// pressing Enter has to work with the field empty.
+		if ( active >= 0 ) {
+			event.preventDefault();
+			activate( active );
+			return;
+		}
+		if ( ! typed ) {
+			return;
+		}
+		// Nothing highlighted: commit an exact existing match, but never
+		// create. A new term takes choosing the "Create" row.
+		if ( exactMatch && ! selected.includes( exactMatch.id ) ) {
+			event.preventDefault();
+			addTerm( exactMatch );
+		}
+	}
+
 	function handleKeyDown( event ) {
 		switch ( event.key ) {
 			case 'ArrowDown':
-			case 'ArrowUp': {
 				event.preventDefault();
-				if ( ! listOpen ) {
-					setOpen( true );
-					return;
-				}
-				if ( options.length === 0 ) {
-					return;
-				}
-				const step = event.key === 'ArrowDown' ? 1 : -1;
-				setActiveIndex( ( current ) => {
-					const next = ( current < 0 ? -1 : current ) + step;
-					if ( next < 0 ) {
-						return options.length - 1;
-					}
-					if ( next >= options.length ) {
-						return 0;
-					}
-					return next;
-				} );
+				moveActive( 1 );
 				break;
-			}
+			case 'ArrowUp':
+				event.preventDefault();
+				moveActive( -1 );
+				break;
 			case 'Home':
-				if ( listOpen && options.length > 0 ) {
-					event.preventDefault();
-					setActiveIndex( 0 );
-				}
+				jumpTo( event, 0 );
 				break;
 			case 'End':
-				if ( listOpen && options.length > 0 ) {
-					event.preventDefault();
-					setActiveIndex( options.length - 1 );
-				}
+				jumpTo( event, options.length - 1 );
 				break;
 			case 'Escape':
 				if ( open ) {
@@ -286,25 +238,9 @@ export default function TermPicker( {
 					close();
 				}
 				break;
-			case 'Enter': {
-				// Checked before anything else: arrowing through the popular
-				// list and pressing Enter has to work with the field empty.
-				if ( active >= 0 ) {
-					event.preventDefault();
-					activate( active );
-					return;
-				}
-				if ( ! typed ) {
-					return;
-				}
-				// Nothing highlighted: commit an exact existing match, but never
-				// create. A new term takes choosing the "Create" row.
-				if ( exactMatch && ! selected.includes( exactMatch.id ) ) {
-					event.preventDefault();
-					addTerm( exactMatch );
-				}
+			case 'Enter':
+				handleEnter( event );
 				break;
-			}
 			default:
 				break;
 		}
@@ -365,93 +301,21 @@ export default function TermPicker( {
 						disabled={ creating }
 					/>
 					{ listOpen && (
-						<ul
-							id={ listId }
-							ref={ listRef }
-							className={ `qp-tag-input__suggestions${
-								showPopular
-									? ' qp-tag-input__suggestions--popular'
-									: ''
-							}` }
-							role="listbox"
-							aria-label={ labels.label }
-						>
-							{ showPopular && (
-								<li
-									className="qp-tag-input__suggestion-header"
-									role="presentation"
-								>
-									{ __( 'Popular', 'quickpostr' ) }
-								</li>
-							) }
-							{ options.map( ( option, index ) => {
-								const isActive = index === active;
-								const className = [
-									'qp-tag-input__suggestion',
-									option.type === 'create'
-										? 'qp-tag-input__suggestion--create'
-										: '',
-									isActive
-										? 'qp-tag-input__suggestion--active'
-										: '',
-								]
-									.filter( Boolean )
-									.join( ' ' );
-								return (
-									<li
-										key={
-											option.type === 'create'
-												? 'create'
-												: option.term.id
-										}
-										id={ optionId( index ) }
-										data-option
-										role="option"
-										aria-selected={ isActive }
-										className={ className }
-										onMouseDown={ () => activate( index ) }
-										onMouseEnter={ () =>
-											setActiveIndex( index )
-										}
-									>
-										{ option.type === 'create'
-											? sprintf(
-													/* translators: %s: the term name typed by the user */
-													__(
-														'Create "%s"',
-														'quickpostr'
-													),
-													typed
-												)
-											: option.term.name }
-									</li>
-								);
-							} ) }
-							{ searching && ! showPopular && (
-								<li
-									className="qp-tag-input__suggestion qp-tag-input__suggestion--status"
-									role="presentation"
-								>
-									{ __( 'Searching…', 'quickpostr' ) }
-								</li>
-							) }
-							{ creating && (
-								<li
-									className="qp-tag-input__suggestion qp-tag-input__suggestion--status"
-									role="presentation"
-								>
-									{ __( 'Creating…', 'quickpostr' ) }
-								</li>
-							) }
-							{ alreadyAdded && (
-								<li
-									className="qp-tag-input__suggestion qp-tag-input__suggestion--already"
-									role="presentation"
-								>
-									{ __( 'Already added', 'quickpostr' ) }
-								</li>
-							) }
-						</ul>
+						<TermListbox
+							listId={ listId }
+							listRef={ listRef }
+							label={ labels.label }
+							showPopular={ showPopular }
+							options={ options }
+							active={ active }
+							typed={ typed }
+							searching={ searching }
+							creating={ creating }
+							alreadyAdded={ alreadyAdded }
+							optionId={ optionId }
+							onActivate={ activate }
+							onHighlight={ setActiveIndex }
+						/>
 					) }
 				</div>
 			</div>

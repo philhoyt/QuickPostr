@@ -1,6 +1,7 @@
-import { useState, useRef, useId, useEffect } from '@wordpress/element';
+import { useState, useRef, useId } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { siteNowLocalString, formatForDisplay, isFuture } from '../postDate.js';
+import MetaChip from './MetaChip.jsx';
 
 /**
  * Post date chip — collapsed to "Now" until the user picks a date.
@@ -44,16 +45,6 @@ export default function DateChip( {
 	const inputRef = useRef( null );
 	const toggleRef = useRef( null );
 	const inputId = useId();
-	const panelId = useId();
-
-	// Move focus into the picker as the panel opens. Keyed on `isOpen` alone:
-	// re-running it while the user types would drag the caret back to the first
-	// segment of the datetime input on every keystroke.
-	useEffect( () => {
-		if ( isOpen ) {
-			inputRef.current?.focus();
-		}
-	}, [ isOpen ] );
 
 	function handleToggle() {
 		// Seed the picker with the site's current time as the panel opens, so it
@@ -81,15 +72,6 @@ export default function DateChip( {
 		toggleRef.current?.focus();
 	}
 
-	// Escape closes the panel without discarding what was already committed.
-	function handleKeyDown( event ) {
-		if ( event.key === 'Escape' && isOpen ) {
-			event.stopPropagation();
-			onToggle?.();
-			toggleRef.current?.focus();
-		}
-	}
-
 	const hasCustomDate = !! value;
 	const label = hasCustomDate
 		? formatForDisplay( value )
@@ -97,102 +79,63 @@ export default function DateChip( {
 	const willSchedule = canSchedule && hasCustomDate && isFuture( value );
 
 	return (
-		<div
-			className={ `qp-chip qp-chip--date${
-				isOpen ? ' qp-chip--open' : ''
-			}` }
-			role="presentation"
-			onKeyDown={ handleKeyDown }
+		<MetaChip
+			modifier="date"
+			isOpen={ isOpen }
+			onToggle={ onToggle }
+			onToggleClick={ handleToggle }
+			isSet={ hasCustomDate }
+			label={ label }
+			toggleLabel={
+				hasCustomDate
+					? sprintf(
+							/* translators: %s: the chosen post date and time. */
+							__( 'Post date: %s. Change it.', 'quickpostr' ),
+							label
+						)
+					: __( 'Set a post date. Currently now.', 'quickpostr' )
+			}
+			icon={
+				<>
+					<rect x="3" y="5" width="18" height="16" rx="2" />
+					<path d="M3 10h18M8 3v4M16 3v4" />
+				</>
+			}
+			clearLabel={ __( 'Reset post date to now', 'quickpostr' ) }
+			onClear={ handleReset }
+			toggleRef={ toggleRef }
+			focusRef={ inputRef }
 		>
-			<div className="qp-chip__header">
-				<button
-					type="button"
-					ref={ toggleRef }
-					className={ `qp-chip__toggle${
-						hasCustomDate ? ' qp-chip__toggle--set' : ''
-					}` }
-					onClick={ handleToggle }
-					aria-expanded={ isOpen }
-					aria-controls={ panelId }
-					aria-label={
-						hasCustomDate
-							? sprintf(
-									/* translators: %s: the chosen post date and time. */
-									__(
-										'Post date: %s. Change it.',
-										'quickpostr'
-									),
-									label
-								)
-							: __(
-									'Set a post date. Currently now.',
-									'quickpostr'
-								)
-					}
-				>
-					<svg
-						className="qp-chip__icon qp-chip__icon--svg"
-						aria-hidden="true"
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="2"
-					>
-						<rect x="3" y="5" width="18" height="16" rx="2" />
-						<path d="M3 10h18M8 3v4M16 3v4" />
-					</svg>
-					<span className="qp-chip__label">{ label }</span>
-				</button>
+			<label className="qp-chip__panel-label" htmlFor={ inputId }>
+				{ __( 'Post date and time', 'quickpostr' ) }
+			</label>
+			<div className="qp-chip__panel-row">
+				<input
+					id={ inputId }
+					ref={ inputRef }
+					type="datetime-local"
+					className="qp-date-chip__input"
+					value={ draft }
+					onChange={ handleInput }
+				/>
 				{ hasCustomDate && (
 					<button
 						type="button"
-						className="qp-chip__clear"
+						className="qp-chip__panel-action"
 						onClick={ handleReset }
-						aria-label={ __(
-							'Reset post date to now',
-							'quickpostr'
-						) }
 					>
-						&#x2715;
+						{ __( 'Reset to now', 'quickpostr' ) }
 					</button>
 				) }
 			</div>
-
-			{ isOpen && (
-				<div className="qp-chip__panel" id={ panelId }>
-					<label className="qp-chip__panel-label" htmlFor={ inputId }>
-						{ __( 'Post date and time', 'quickpostr' ) }
-					</label>
-					<div className="qp-chip__panel-row">
-						<input
-							id={ inputId }
-							ref={ inputRef }
-							type="datetime-local"
-							className="qp-date-chip__input"
-							value={ draft }
-							onChange={ handleInput }
-						/>
-						{ hasCustomDate && (
-							<button
-								type="button"
-								className="qp-chip__panel-action"
-								onClick={ handleReset }
-							>
-								{ __( 'Reset to now', 'quickpostr' ) }
-							</button>
-						) }
-					</div>
-					{ willSchedule && (
-						<p className="qp-chip__hint" role="status">
-							{ __(
-								'This post will be scheduled, not published immediately.',
-								'quickpostr'
-							) }
-						</p>
+			{ willSchedule && (
+				<p className="qp-chip__hint" role="status">
+					{ __(
+						'This post will be scheduled, not published immediately.',
+						'quickpostr'
 					) }
-				</div>
+				</p>
 			) }
-		</div>
+		</MetaChip>
 	);
 }

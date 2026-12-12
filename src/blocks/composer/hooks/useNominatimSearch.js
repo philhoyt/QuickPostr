@@ -1,6 +1,5 @@
 import { useState, useRef, useCallback } from '@wordpress/element';
-
-const NOMINATIM = 'https://nominatim.openstreetmap.org';
+import { forwardGeocode } from './geocode.js';
 
 /**
  * Minimum spacing between geocoding requests.
@@ -15,8 +14,8 @@ const MIN_INTERVAL_MS = 1000;
 /**
  * Provider-aware forward geocode hook.
  *
- * Reads window.quickpostrConfig.geoTagrGeocoding to determine which
- * geocoding backend to use:
+ * forwardGeocode() in geocode.js picks the backend from
+ * window.quickpostrConfig.geoTagrGeocoding:
  *  - google  → GeoTagr's server-side proxy (/geotagr/v1/geocode), returns up to 5 results
  *  - others  → Nominatim /search, returns up to 5 results
  *
@@ -59,59 +58,8 @@ export default function useNominatimSearch() {
 		timerRef.current = setTimeout( async () => {
 			lastRequestRef.current = Date.now();
 
-			const geoConfig = window.quickpostrConfig?.geoTagrGeocoding;
-			const provider = geoConfig?.provider ?? 'nominatim';
-
 			try {
-				if ( provider === 'google' && geoConfig?.proxyUrl ) {
-					const url = new URL( geoConfig.proxyUrl );
-					url.searchParams.set( 'type', 'forward' );
-					url.searchParams.set( 'query', query );
-					if ( bias?.lat !== undefined && bias?.lng !== undefined ) {
-						url.searchParams.set( 'lat', bias.lat );
-						url.searchParams.set( 'lng', bias.lng );
-					}
-
-					const res = await fetch( url.toString(), {
-						headers: { 'X-WP-Nonce': geoConfig.nonce ?? '' },
-					} );
-					const data = await res.json();
-					let items = [];
-					if ( Array.isArray( data ) ) {
-						items = data;
-					} else if ( data?.lat !== undefined ) {
-						items = [ data ];
-					}
-
-					setResults(
-						items.map( ( r ) => ( {
-							lat: r.lat,
-							lng: r.lng,
-							place: r.name || '',
-							address: r.address || '',
-						} ) )
-					);
-				} else {
-					// Nominatim (default, also used as Mapbox fallback).
-					const qs = new URLSearchParams( {
-						q: query,
-						format: 'json',
-						limit: '5',
-					} );
-					const res = await fetch( `${ NOMINATIM }/search?${ qs }` );
-					const data = await res.json();
-					setResults(
-						data.map( ( r ) => ( {
-							lat: parseFloat( r.lat ),
-							lng: parseFloat( r.lon ),
-							place:
-								r.name ||
-								r.display_name.split( ',' )[ 0 ].trim() ||
-								'',
-							address: r.display_name,
-						} ) )
-					);
-				}
+				setResults( await forwardGeocode( query, bias ) );
 			} catch ( _ ) {
 				setResults( [] );
 			} finally {
