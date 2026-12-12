@@ -37,6 +37,20 @@ class QuickPostr_Manifest {
 	const CLEANUP_HOOK = 'quickpostr_cleanup_pending_shares';
 
 	/**
+	 * Query var for each PWA route, set by the rewrite rules.
+	 */
+	const QUERY_VARS = array(
+		'manifest' => 'quickpostr_manifest',
+		'sw'       => 'quickpostr_sw',
+		'share'    => 'quickpostr_share',
+	);
+
+	/**
+	 * Path of the share-target receiver.
+	 */
+	const SHARE_PATH = '/quickpostr-share/';
+
+	/**
 	 * Register hooks.
 	 */
 	public function init(): void {
@@ -69,9 +83,9 @@ class QuickPostr_Manifest {
 	 * endpoint. Public so the activation hook can register them before flushing.
 	 */
 	public function register_rewrite_rules(): void {
-		add_rewrite_rule( '^quickpostr-manifest\.json$', 'index.php?quickpostr_manifest=1', 'top' );
-		add_rewrite_rule( '^quickpostr-sw\.js$', 'index.php?quickpostr_sw=1', 'top' );
-		add_rewrite_rule( '^quickpostr-share/?$', 'index.php?quickpostr_share=1', 'top' );
+		add_rewrite_rule( '^quickpostr-manifest\.json$', 'index.php?' . self::QUERY_VARS['manifest'] . '=1', 'top' );
+		add_rewrite_rule( '^quickpostr-sw\.js$', 'index.php?' . self::QUERY_VARS['sw'] . '=1', 'top' );
+		add_rewrite_rule( '^quickpostr-share/?$', 'index.php?' . self::QUERY_VARS['share'] . '=1', 'top' );
 	}
 
 	/**
@@ -97,10 +111,7 @@ class QuickPostr_Manifest {
 	 * @return array
 	 */
 	public function register_query_vars( array $vars ): array {
-		$vars[] = 'quickpostr_manifest';
-		$vars[] = 'quickpostr_sw';
-		$vars[] = 'quickpostr_share';
-		return $vars;
+		return array_merge( $vars, array_values( self::QUERY_VARS ) );
 	}
 
 	/**
@@ -116,7 +127,7 @@ class QuickPostr_Manifest {
 	 * @return string|false False for the plugin's routes, the URL otherwise.
 	 */
 	public function skip_canonical_redirect( $redirect_url ) {
-		foreach ( array( 'quickpostr_manifest', 'quickpostr_sw', 'quickpostr_share' ) as $var ) {
+		foreach ( self::QUERY_VARS as $var ) {
 			if ( get_query_var( $var ) ) {
 				return false;
 			}
@@ -138,13 +149,13 @@ class QuickPostr_Manifest {
 	 * @param \WP $wp The request being parsed.
 	 */
 	public function maybe_serve_route( \WP $wp ): void {
-		if ( ! empty( $wp->query_vars['quickpostr_manifest'] ) ) {
+		if ( ! empty( $wp->query_vars[ self::QUERY_VARS['manifest'] ] ) ) {
 			$this->serve_manifest();
 		}
-		if ( ! empty( $wp->query_vars['quickpostr_sw'] ) ) {
+		if ( ! empty( $wp->query_vars[ self::QUERY_VARS['sw'] ] ) ) {
 			$this->serve_service_worker();
 		}
-		if ( ! empty( $wp->query_vars['quickpostr_share'] ) ) {
+		if ( ! empty( $wp->query_vars[ self::QUERY_VARS['share'] ] ) ) {
 			$this->handle_share();
 		}
 	}
@@ -186,7 +197,7 @@ class QuickPostr_Manifest {
 			'display'      => 'standalone',
 			'icons'        => $icons,
 			'share_target' => array(
-				'action'  => home_url( '/quickpostr-share/' ),
+				'action'  => home_url( self::SHARE_PATH ),
 				'method'  => 'POST',
 				'enctype' => 'multipart/form-data',
 				'params'  => array(
@@ -261,7 +272,7 @@ class QuickPostr_Manifest {
 	 * limited. See is_cross_site_request() for why these checks are safe here.
 	 */
 	private function handle_share(): void {
-		$share_url = home_url( '/quickpostr-share/' );
+		$share_url = home_url( self::SHARE_PATH );
 
 		if ( ! is_user_logged_in() ) {
 			wp_safe_redirect( wp_login_url( $share_url ) );
@@ -392,20 +403,8 @@ class QuickPostr_Manifest {
 		 * @param int $limit Maximum shares per hour.
 		 */
 		$limit = (int) apply_filters( 'quickpostr_share_rate_limit', 30 );
-		if ( $limit <= 0 ) {
-			return false;
-		}
 
-		$key   = 'quickpostr_share_rate_' . $user_id;
-		$count = (int) get_transient( $key );
-
-		if ( $count >= $limit ) {
-			return true;
-		}
-
-		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
-
-		return false;
+		return QuickPostr_Rate_Limit::exceeded( 'quickpostr_share_rate_' . $user_id, $limit, HOUR_IN_SECONDS );
 	}
 
 	/**

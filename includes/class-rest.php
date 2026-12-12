@@ -718,20 +718,8 @@ class QuickPostr_Rest {
 		 * @param int $limit Likes per minute. 0 disables the limit.
 		 */
 		$limit = (int) apply_filters( 'quickpostr_like_rate_limit', 20 );
-		if ( $limit <= 0 ) {
-			return false;
-		}
 
-		$key   = 'quickpostr_like_rate_' . md5( self::hash_ip( $ip ) );
-		$count = (int) get_transient( $key );
-
-		if ( $count >= $limit ) {
-			return true;
-		}
-
-		set_transient( $key, $count + 1, MINUTE_IN_SECONDS );
-
-		return false;
+		return QuickPostr_Rate_Limit::exceeded( 'quickpostr_like_rate_' . md5( self::hash_ip( $ip ) ), $limit, MINUTE_IN_SECONDS );
 	}
 
 	/**
