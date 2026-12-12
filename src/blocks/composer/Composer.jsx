@@ -7,6 +7,7 @@ import VideoComposer from './VideoComposer.jsx';
 import LinkComposer from './LinkComposer.jsx';
 import DateChip from './components/DateChip.jsx';
 import { formatForDisplay } from './postDate.js';
+import { getModes } from './modes.js';
 import TitleChip from './components/TitleChip.jsx';
 import usePwaShare from './usePwaShare.js';
 import useExtensions from './useExtensions.js';
@@ -212,24 +213,19 @@ export default function Composer() {
 				role="group"
 				aria-label={ __( 'Post type', 'quickpostr' ) }
 			>
-				{ [ 'status', 'photo', 'video', 'link' ].map( ( m ) => (
+				{ getModes().map( ( { value, label } ) => (
 					<button
-						key={ m }
-						aria-pressed={ mode === m }
+						key={ value }
+						aria-pressed={ mode === value }
 						className={ `qp-composer__mode-btn${
-							mode === m ? ' qp-composer__mode-btn--active' : ''
+							mode === value
+								? ' qp-composer__mode-btn--active'
+								: ''
 						}` }
-						onClick={ () => handleSelectMode( m ) }
+						onClick={ () => handleSelectMode( value ) }
 						type="button"
 					>
-						{
-							{
-								status: __( 'Status', 'quickpostr' ),
-								photo: __( 'Photo', 'quickpostr' ),
-								video: __( 'Video', 'quickpostr' ),
-								link: __( 'Link', 'quickpostr' ),
-							}[ m ]
-						}
+						{ label }
 					</button>
 				) ) }
 			</div>

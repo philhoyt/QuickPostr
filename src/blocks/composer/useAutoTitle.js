@@ -1,3 +1,5 @@
+import { CAPTION_TITLE_MODES, TITLE_FALLBACK_LABELS } from './modes.js';
+
 /**
  * Longest title kept verbatim; longer sources are truncated to this many
  * characters. Must match QuickPostr::TITLE_MAX_CHARS in PHP.
@@ -36,20 +38,11 @@ export function generateTitle( mode, text, caption, dateStr = '' ) {
 		date = `${ month } ${ now.getDate() }, ${ now.getFullYear() }`;
 	}
 
-	// Media modes title from the caption; everything else from the body.
-	const usesCaption =
-		mode === 'photo' || mode === 'gallery' || mode === 'video';
+	const usesCaption = CAPTION_TITLE_MODES.includes( mode );
 	const source = ( usesCaption ? caption : text ).trim();
 
 	if ( ! source ) {
-		// Labels mirror QuickPostr::generate_title() exactly.
-		const labels = {
-			photo: 'Photo',
-			gallery: 'Gallery',
-			video: 'Video',
-			link: 'Link',
-		};
-		return `${ labels[ mode ] ?? 'Status' } — ${ date }`;
+		return `${ TITLE_FALLBACK_LABELS[ mode ] ?? 'Status' } — ${ date }`;
 	}
 
 	if ( source.length <= TITLE_MAX_CHARS ) {

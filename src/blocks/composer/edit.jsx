@@ -12,14 +12,9 @@ import {
 	Notice,
 } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import { getModes } from './modes.js';
 
-// Must match the `defaultMode` enum in block.json and the mode bar in Composer.jsx.
-const MODES = [
-	{ value: 'status', label: __( 'Status', 'quickpostr' ) },
-	{ value: 'photo', label: __( 'Photo', 'quickpostr' ) },
-	{ value: 'video', label: __( 'Video', 'quickpostr' ) },
-	{ value: 'link', label: __( 'Link', 'quickpostr' ) },
-];
+const MODES = getModes();
 
 export default function Edit( { attributes, setAttributes } ) {
 	const { defaultMode, placeholderText } = attributes;
