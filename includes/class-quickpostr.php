@@ -100,110 +100,17 @@ class QuickPostr {
 	 * View scripts are referenced by handle (not file:) in block.json so they
 	 * must be registered here before register_block_type processes the metadata.
 	 * All view scripts read their asset manifest for dependencies (including wp-i18n).
+	 * The extensions registry has no strings, so it loads no translations.
 	 */
 	public function register_block(): void {
-		$composer_asset_file = QUICKPOSTR_PATH . 'build/blocks/composer/view.asset.php';
-		$composer_asset      = file_exists( $composer_asset_file )
-			? require $composer_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		$post_actions_asset_file = QUICKPOSTR_PATH . 'build/blocks/post-actions/view.asset.php';
-		$post_actions_asset      = file_exists( $post_actions_asset_file )
-			? require $post_actions_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		$share_asset_file = QUICKPOSTR_PATH . 'build/blocks/share-post/view.asset.php';
-		$share_asset      = file_exists( $share_asset_file )
-			? require $share_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		$extensions_asset_file = QUICKPOSTR_PATH . 'build/extensions/registry.asset.php';
-		$extensions_asset      = file_exists( $extensions_asset_file )
-			? require $extensions_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
 		// The registry must run before the composer and before every companion
 		// script, so both list it as a dependency; see src/extensions/registry.js.
-		wp_register_script(
-			'quickpostr-extensions',
-			QUICKPOSTR_URL . 'build/extensions/registry.js',
-			$extensions_asset['dependencies'],
-			$extensions_asset['version'],
-			array( 'in_footer' => true )
-		);
-
-		wp_register_script(
-			'quickpostr-composer-view',
-			QUICKPOSTR_URL . 'build/blocks/composer/view.js',
-			array_merge( array( 'quickpostr-extensions' ), $composer_asset['dependencies'] ),
-			$composer_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-composer-view', 'quickpostr' );
-
-		wp_register_script(
-			'quickpostr-post-actions-view',
-			QUICKPOSTR_URL . 'build/blocks/post-actions/view.js',
-			$post_actions_asset['dependencies'],
-			$post_actions_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-post-actions-view', 'quickpostr' );
-
-		wp_register_script(
-			'quickpostr-share-post-view',
-			QUICKPOSTR_URL . 'build/blocks/share-post/view.js',
-			$share_asset['dependencies'],
-			$share_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-share-post-view', 'quickpostr' );
-
-		$like_post_asset_file = QUICKPOSTR_PATH . 'build/blocks/like-post/view.asset.php';
-		$like_post_asset      = file_exists( $like_post_asset_file )
-			? require $like_post_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		wp_register_script(
-			'quickpostr-like-post-view',
-			QUICKPOSTR_URL . 'build/blocks/like-post/view.js',
-			$like_post_asset['dependencies'],
-			$like_post_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-like-post-view', 'quickpostr' );
-
-		$gallery_slider_asset_file = QUICKPOSTR_PATH . 'build/gallery-slider/view.asset.php';
-		$gallery_slider_asset      = file_exists( $gallery_slider_asset_file )
-			? require $gallery_slider_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		wp_register_script(
-			'quickpostr-gallery-slider-view',
-			QUICKPOSTR_URL . 'build/gallery-slider/view.js',
-			$gallery_slider_asset['dependencies'],
-			$gallery_slider_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-gallery-slider-view', 'quickpostr' );
+		$this->register_view_script( 'quickpostr-extensions', 'extensions/registry', array(), false );
+		$this->register_view_script( 'quickpostr-composer-view', 'blocks/composer/view', array( 'quickpostr-extensions' ) );
+		$this->register_view_script( 'quickpostr-post-actions-view', 'blocks/post-actions/view' );
+		$this->register_view_script( 'quickpostr-share-post-view', 'blocks/share-post/view' );
+		$this->register_view_script( 'quickpostr-like-post-view', 'blocks/like-post/view' );
+		$this->register_view_script( 'quickpostr-gallery-slider-view', 'gallery-slider/view' );
 
 		wp_register_style(
 			'quickpostr-gallery-slider-style',
@@ -224,6 +131,47 @@ class QuickPostr {
 				'label' => __( 'QuickPostr Slider', 'quickpostr' ),
 			)
 		);
+	}
+
+	/**
+	 * Register a built script with the dependencies from its asset file.
+	 *
+	 * @param string $handle       Script handle.
+	 * @param string $relative     Path under build/ without the extension.
+	 * @param array  $extra_deps   Handles to load before the asset file's dependencies.
+	 * @param bool   $translations Whether to load the script's JSON translations.
+	 */
+	private function register_view_script( string $handle, string $relative, array $extra_deps = array(), bool $translations = true ): void {
+		$asset = $this->asset( $relative );
+
+		wp_register_script(
+			$handle,
+			QUICKPOSTR_URL . 'build/' . $relative . '.js',
+			array_merge( $extra_deps, $asset['dependencies'] ),
+			$asset['version'],
+			array( 'in_footer' => true )
+		);
+
+		if ( $translations ) {
+			wp_set_script_translations( $handle, 'quickpostr' );
+		}
+	}
+
+	/**
+	 * Read a built script's asset file, or a fallback before the first build.
+	 *
+	 * @param string $relative Path under build/ without the extension.
+	 * @return array{dependencies: array, version: string}
+	 */
+	private function asset( string $relative ): array {
+		$file = QUICKPOSTR_PATH . 'build/' . $relative . '.asset.php';
+
+		return file_exists( $file )
+			? require $file
+			: array(
+				'dependencies' => array(),
+				'version'      => QUICKPOSTR_VERSION,
+			);
 	}
 
 	/**
