@@ -55,7 +55,7 @@ function validateImageFile( f ) {
  *   onSuccess    (wpPost, mediaUrl) => void
  *   postDate     {string} — datetime-local value, '' for "now"
  *   initialPhoto {object|null} — a pre-loaded photo (e.g. a PWA-shared image),
- *                in the library-pick shape { file, preview, mediaId, sourceUrl }
+ *                in the library-pick shape { file, preview, mediaId, sourceUrl, alt }
  * @param {Object}                                                            root0
  * @param {(post: Object, mediaUrl: string) => void}                          root0.onSuccess
  * @param {string}                                                            root0.postDate
@@ -74,7 +74,7 @@ export default function PhotoComposer( {
 	onStateChange,
 	collectExtensions,
 } ) {
-	// Unified per-photo state: { file, preview, mediaId, sourceUrl }
+	// Per-photo state; the shape is documented on the component above.
 	const [ photos, setPhotos ] = useState(
 		initialPhoto ? [ initialPhoto ] : []
 	);
