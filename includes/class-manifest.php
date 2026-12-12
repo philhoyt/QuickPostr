@@ -347,13 +347,19 @@ class QuickPostr_Manifest {
 	 * check, so this cannot break a real share.
 	 *
 	 * The second check reads Origin, else Referer, which browsers have sent
-	 * for far longer than Fetch Metadata: when one is present its host must be
-	 * this site's. A share-sheet launch carries neither or a same-origin one.
+	 * for far longer than Fetch Metadata: when one is present its scheme, host
+	 * and port must be this site's. A share-sheet launch carries neither or a
+	 * same-origin one. An opaque origin (the literal "null": sandboxed frames,
+	 * data: URLs) is accepted only when Fetch Metadata already vouched for the
+	 * request; without it, "null" is exactly what a sandboxed attacker frame
+	 * would send.
 	 *
 	 * @return bool
 	 */
 	private function is_cross_site_request(): bool {
-		if ( ! empty( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) {
+		$has_fetch_metadata = ! empty( $_SERVER['HTTP_SEC_FETCH_SITE'] );
+
+		if ( $has_fetch_metadata ) {
 			$site = sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) );
 
 			if ( ! in_array( $site, array( 'none', 'same-origin' ), true ) ) {
@@ -368,19 +374,42 @@ class QuickPostr_Manifest {
 			$source = sanitize_text_field( wp_unslash( $_SERVER['HTTP_REFERER'] ) );
 		}
 
-		// Browsers send the literal string "null" for opaque origins.
-		if ( '' === $source || 'null' === $source ) {
+		if ( '' === $source ) {
 			return false;
 		}
 
-		$source_host = wp_parse_url( $source, PHP_URL_HOST );
-		$home_host   = wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( 'null' === $source ) {
+			return ! $has_fetch_metadata;
+		}
 
-		if ( ! is_string( $source_host ) || ! is_string( $home_host ) ) {
+		$source_origin = self::origin_of( $source );
+		$home_origin   = self::origin_of( home_url() );
+
+		if ( null === $source_origin || null === $home_origin ) {
 			return false;
 		}
 
-		return strtolower( $source_host ) !== strtolower( $home_host );
+		return $source_origin !== $home_origin;
+	}
+
+	/**
+	 * The scheme://host:port of a URL, lower-cased, with the default port
+	 * filled in, or null when the URL has no host.
+	 *
+	 * @param string $url URL.
+	 * @return string|null
+	 */
+	private static function origin_of( string $url ): ?string {
+		$parts = wp_parse_url( $url );
+
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return null;
+		}
+
+		$scheme = strtolower( $parts['scheme'] ?? 'http' );
+		$port   = $parts['port'] ?? ( 'https' === $scheme ? 443 : 80 );
+
+		return $scheme . '://' . strtolower( $parts['host'] ) . ':' . $port;
 	}
 
 	/**

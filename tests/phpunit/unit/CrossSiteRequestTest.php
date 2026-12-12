@@ -112,11 +112,40 @@ final class CrossSiteRequestTest extends TestCase {
 	}
 
 	/**
-	 * Browsers send the literal string "null" for opaque origins (sandboxed
-	 * frames, file://). That is not evidence of another site.
+	 * SEC-03 (2026-12-11 audit): without Fetch Metadata, an opaque origin is
+	 * what a sandboxed frame on another site sends, so it is refused.
 	 */
-	public function test_opaque_origin_is_allowed(): void {
+	public function test_opaque_origin_is_refused_without_fetch_metadata(): void {
 		$_SERVER['HTTP_ORIGIN'] = 'null';
+
+		$this->assertTrue( $this->is_cross_site() );
+	}
+
+	/**
+	 * With Sec-Fetch-Site vouching for the request (a share-sheet launch is
+	 * `none`), an opaque origin is not held against it.
+	 */
+	public function test_opaque_origin_is_allowed_with_fetch_metadata(): void {
+		$_SERVER['HTTP_SEC_FETCH_SITE'] = 'none';
+		$_SERVER['HTTP_ORIGIN']         = 'null';
+
+		$this->assertFalse( $this->is_cross_site() );
+	}
+
+	public function test_a_different_scheme_is_cross_site(): void {
+		$_SERVER['HTTP_ORIGIN'] = 'http://example.test';
+
+		$this->assertTrue( $this->is_cross_site() );
+	}
+
+	public function test_a_different_port_is_cross_site(): void {
+		$_SERVER['HTTP_ORIGIN'] = 'https://example.test:8443';
+
+		$this->assertTrue( $this->is_cross_site() );
+	}
+
+	public function test_an_explicit_default_port_matches(): void {
+		$_SERVER['HTTP_ORIGIN'] = 'https://example.test:443';
 
 		$this->assertFalse( $this->is_cross_site() );
 	}
