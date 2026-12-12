@@ -213,7 +213,6 @@ export default function VideoComposer( {
 		setError( null );
 
 		try {
-			// New file + VideoMuxr active → upload straight to Mux.
 			const useMux = videoMuxr?.active && !! file;
 			let baseFields;
 			let muxIds = null;
@@ -279,7 +278,6 @@ export default function VideoComposer( {
 
 			onSuccess?.( wpPost );
 
-			// Reset form.
 			if ( preview ) {
 				URL.revokeObjectURL( preview );
 			}

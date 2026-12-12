@@ -293,7 +293,6 @@ export default function PhotoComposer( {
 			const isFromFiles = photos.length > 0 && photos[ 0 ].file !== null;
 
 			if ( isGallery ) {
-				// Gallery: use uploaded files or already-uploaded library items.
 				const mediaItems = isFromFiles
 					? (
 							await Promise.all(
@@ -333,7 +332,6 @@ export default function PhotoComposer( {
 					mediaItems[ 0 ]?.source_url ?? photos[ 0 ]?.preview ?? ''
 				);
 			} else {
-				// Single image: upload the file or use the library item.
 				let mediaId, mediaUrl;
 
 				if ( isFromFiles ) {
@@ -369,7 +367,6 @@ export default function PhotoComposer( {
 				onSuccess?.( wpPost, mediaUrl );
 			}
 
-			// Reset form.
 			setPhotos( [] ); // useBlobUrlCleanup revokes the blob URLs
 			if ( fileInputRef.current ) {
 				fileInputRef.current.value = '';
