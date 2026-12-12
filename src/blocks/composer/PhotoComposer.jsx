@@ -665,11 +665,6 @@ export default function PhotoComposer( {
 					className="qp-composer-submit"
 					onClick={ handleSubmit }
 					disabled={ photos.length === 0 || submitting }
-					aria-label={
-						submitting
-							? __( 'Publishing…', 'quickpostr' )
-							: __( 'Submit', 'quickpostr' )
-					}
 					type="button"
 				>
 					{ ( () => {

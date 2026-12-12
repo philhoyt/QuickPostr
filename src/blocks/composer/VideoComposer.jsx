@@ -515,11 +515,6 @@ export default function VideoComposer( {
 					className="qp-composer-submit"
 					onClick={ handleSubmit }
 					disabled={ ( ! file && ! libraryMediaItem ) || submitting }
-					aria-label={
-						submitting
-							? __( 'Publishing…', 'quickpostr' )
-							: __( 'Submit', 'quickpostr' )
-					}
 					type="button"
 				>
 					{ submitButtonLabel() }
