@@ -399,7 +399,7 @@ export function getDraft() {
 }
 
 /**
- * Permanently delete a draft post (move to trash).
+ * Move a draft post to the trash.
  *
  * @param {number} id
  * @return {Promise<object>} Trashed post object.
