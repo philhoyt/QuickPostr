@@ -791,11 +791,14 @@ class QuickPostr_Rest {
 	 * page instead of one per post. Only post IDs not already cached are
 	 * fetched.
 	 *
+	 * Skipped in wp-admin and REST requests, where no like block renders and
+	 * the query would be wasted.
+	 *
 	 * @param array $posts The query's posts (WP_Post objects or IDs).
 	 * @return array Unchanged.
 	 */
 	public function prime_user_likes( array $posts ): array {
-		if ( empty( $posts ) || ! is_user_logged_in() ) {
+		if ( empty( $posts ) || is_admin() || wp_is_serving_rest_request() || ! is_user_logged_in() ) {
 			return $posts;
 		}
 

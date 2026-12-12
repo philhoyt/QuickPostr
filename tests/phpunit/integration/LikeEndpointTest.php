@@ -221,6 +221,31 @@ final class LikeEndpointTest extends QuickPostrTestCase {
 		$this->assertSame( 500, $this->like()->get_status() );
 	}
 
+	/**
+	 * PRF-02 (2026-12-11 audit): a post with no comments has no likes, so
+	 * reading its comment count must not write a cached like count.
+	 */
+	public function test_comment_count_of_an_uncommented_post_writes_nothing(): void {
+		delete_post_meta( $this->post_id, \QuickPostr_Rest::LIKE_COUNT_META );
+
+		$this->assertSame( '0', (string) get_comments_number( $this->post_id ) );
+		$this->assertFalse( metadata_exists( 'post', $this->post_id, \QuickPostr_Rest::LIKE_COUNT_META ) );
+	}
+
+	/**
+	 * PRF-01 (2026-12-11 audit): no like lookups in wp-admin.
+	 */
+	public function test_likes_are_not_primed_in_admin(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		set_current_screen( 'edit-post' );
+
+		$queries = get_num_queries();
+		( new \QuickPostr_Rest() )->prime_user_likes( array( get_post( $this->post_id ) ) );
+
+		set_current_screen( 'front' );
+		$this->assertSame( $queries, get_num_queries() );
+	}
+
 	public function test_the_raw_ip_is_never_stored(): void {
 		$this->like( array( 'name' => 'Ada' ) );
 
