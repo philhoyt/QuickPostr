@@ -252,7 +252,6 @@ import { __ } from '@wordpress/i18n';
 		let count = parseInt( wrapper.dataset.count, 10 ) || 0;
 		let pending = false;
 
-		// For anonymous users, restore liked state from localStorage.
 		if ( ! loggedIn ) {
 			try {
 				if (
@@ -275,7 +274,6 @@ import { __ } from '@wordpress/i18n';
 				return;
 			}
 
-			// Logged-in toggle.
 			if ( pending ) {
 				return;
 			}

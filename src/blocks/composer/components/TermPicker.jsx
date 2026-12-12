@@ -60,14 +60,12 @@ export default function TermPicker( {
 	const { suggestions, searching, searchFor, clearSuggestions } =
 		useTermSearch( search );
 
-	// Fetch the popular terms once on mount.
 	useEffect( () => {
 		getPopular()
 			.then( ( results ) => setPopular( results ) )
 			.catch( () => {} );
 	}, [ getPopular ] );
 
-	// Resolve names for any pre-selected ids.
 	useEffect( () => {
 		selected.forEach( ( id ) => {
 			if ( ! names[ id ] ) {
