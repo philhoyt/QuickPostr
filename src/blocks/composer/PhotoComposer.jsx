@@ -12,51 +12,13 @@ import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
 import useBlobUrlCleanup from './hooks/useBlobUrlCleanup.js';
 import {
+	buildGalleryContent,
 	buildSinglePhotoContent,
-	escapeAttr,
 	resolveAlt,
 } from './photoContent.js';
 
 const config = window.quickpostrConfig ?? {};
 const MAX_BYTES = config.maxUploadSize ?? 10 * 1024 * 1024; // 10 MB fallback
-
-/**
- * Build serialized gallery block content as a core/gallery block with the
- * QuickPostr Slider block style. The output matches core/gallery save() for
- * WP 6.7+ (nested-images format) so the block editor validates cleanly.
- * @param {Array<{id: number, source_url: string, alt?: string}>} mediaItems
- * @param {string}                                                captionText
- * @return {string} Serialized gallery block markup.
- */
-function buildGalleryContent( mediaItems, captionText ) {
-	const innerBlocks = mediaItems
-		.map(
-			( m ) =>
-				`<!-- wp:image {"id":${ m.id },"sizeSlug":"large","linkDestination":"none"} -->\n` +
-				`<figure class="wp-block-image size-large"><img src="${
-					m.source_url
-				}" alt="${ escapeAttr(
-					resolveAlt( m.alt, captionText )
-				) }" class="wp-image-${ m.id }"/></figure>\n` +
-				`<!-- /wp:image -->`
-		)
-		.join( '\n' );
-
-	const gallery =
-		`<!-- wp:gallery {"linkTo":"none","imageCrop":false,"className":"is-style-quickpostr-slider"} -->\n` +
-		`<figure class="wp-block-gallery has-nested-images columns-default is-style-quickpostr-slider">` +
-		innerBlocks +
-		`</figure>\n` +
-		`<!-- /wp:gallery -->`;
-
-	if ( captionText.trim() ) {
-		return (
-			gallery +
-			`\n<!-- wp:paragraph --><p>${ captionText }</p><!-- /wp:paragraph -->`
-		);
-	}
-	return gallery;
-}
 
 /**
  * Validate a file: must be image/*, under MAX_BYTES.

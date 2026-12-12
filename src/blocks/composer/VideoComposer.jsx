@@ -9,6 +9,7 @@ import {
 	buildQuickpostrFields,
 } from './api.js';
 import { toRestDate, titleDateString } from './postDate.js';
+import { buildMuxVideoContent, buildVideoContent } from './videoContent.js';
 import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
 
@@ -308,28 +309,6 @@ export default function VideoComposer( {
 			setPhase( 'idle' );
 			setUploadProgress( 0 );
 		}
-	}
-
-	function buildVideoContent( mediaId, mediaUrl, captionText ) {
-		const videoBlock = `<!-- wp:video {"id":${ mediaId }} --><figure class="wp-block-video"><video controls src="${ mediaUrl }"></video></figure><!-- /wp:video -->`;
-		if ( ! captionText.trim() ) {
-			return videoBlock;
-		}
-		return `${ videoBlock }\n\n<!-- wp:paragraph --><p>${ captionText }</p><!-- /wp:paragraph -->`;
-	}
-
-	function buildMuxVideoContent(
-		playbackId,
-		assetId,
-		aspectRatio,
-		captionText
-	) {
-		const attrs = JSON.stringify( { playbackId, assetId, aspectRatio } );
-		const muxBlock = `<!-- wp:videomuxr/video ${ attrs } /-->`;
-		if ( ! captionText.trim() ) {
-			return muxBlock;
-		}
-		return `${ muxBlock }\n\n<!-- wp:paragraph --><p>${ captionText }</p><!-- /wp:paragraph -->`;
 	}
 
 	function submitButtonLabel() {

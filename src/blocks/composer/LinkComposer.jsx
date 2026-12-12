@@ -3,24 +3,22 @@ import { __ } from '@wordpress/i18n';
 import { createPost, fetchLinkPreview } from './api.js';
 import { toRestDate, titleDateString } from './postDate.js';
 import { generateTitle } from './useAutoTitle.js';
-import { escapeAttr } from './photoContent.js';
+import { escapeAttr, escapeText, selfClosingBlock } from './blockMarkup.js';
 import TagInput from './TagInput.jsx';
 
 const config = window.quickpostrConfig ?? {};
 
 /**
  * Serialize a Better Bookmarks link-card block.
- * Produces a self-closing dynamic block comment that render.php handles.
+ * Produces a self-closing dynamic block comment that render.php handles. The
+ * attributes carry a third-party page's Open Graph text, so they go through
+ * the comment-safe serializer.
  *
  * @param {Object} attrs — {url, title, description, image, domain}
  * @return {string} Serialized block comment string.
  */
-function serializeLinkCard( attrs ) {
-	return (
-		'<!-- wp:better-bookmarks/link-card ' +
-		JSON.stringify( attrs ) +
-		' /-->'
-	);
+export function serializeLinkCard( attrs ) {
+	return selfClosingBlock( 'better-bookmarks/link-card', attrs );
 }
 
 /**
@@ -133,8 +131,8 @@ export default function LinkComposer( {
 				content = serializeLinkCard( preview );
 			} else {
 				// A paragraph block, not raw HTML, so the post is block-native
-				// like the link-card path. escapeAttr() covers text too.
-				const label = escapeAttr( preview?.title || trimmed );
+				// like the link-card path.
+				const label = escapeText( preview?.title || trimmed );
 				content =
 					'<!-- wp:paragraph -->\n' +
 					`<p><a href="${ escapeAttr(
