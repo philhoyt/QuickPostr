@@ -15,12 +15,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Auth gate: must be logged in with posting capability.
 if ( ! is_user_logged_in() || ! current_user_can( 'edit_posts' ) ) {
 	return;
 }
 
-// Optionally enforce allowed_roles from plugin settings.
+// Visibility only: the composer renders for the roles chosen in Settings →
+// QuickPostr. It is not a security boundary; the REST routes it calls run
+// core's own capability checks.
 $qp_settings     = QuickPostr_Settings::get();
 $qp_allowed      = (array) $qp_settings['allowed_roles'];
 $quickpostr_user = wp_get_current_user();
@@ -30,19 +31,16 @@ if ( ! array_intersect( $qp_user_roles, $qp_allowed ) ) {
 	return;
 }
 
-// Build the config object passed to the React app.
 // The view script and stylesheet are enqueued automatically via block.json.
-$qp_avatar_urls  = rest_get_avatar_urls( $quickpostr_user->user_email );
-$qp_actor_handle = '';
+$qp_avatar_urls = rest_get_avatar_urls( $quickpostr_user->user_email );
 
 $qp_config = array(
 	'restUrl'                   => rest_url(),
 	'nonce'                     => wp_create_nonce( 'wp_rest' ),
 	'currentUser'               => array(
-		'id'          => $quickpostr_user->ID,
-		'name'        => $quickpostr_user->display_name,
-		'avatarUrls'  => $qp_avatar_urls,
-		'actorHandle' => $qp_actor_handle,
+		'id'         => $quickpostr_user->ID,
+		'name'       => $quickpostr_user->display_name,
+		'avatarUrls' => $qp_avatar_urls,
 	),
 	'settings'                  => array(
 		'defaultStatus'   => $qp_settings['default_status'],
