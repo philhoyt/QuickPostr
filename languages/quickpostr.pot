@@ -2,23 +2,23 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: QuickPostr 0.22.0\n"
+"Project-Id-Version: QuickPostr 0.22.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/QuickPostr\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T21:59:35+00:00\n"
+"POT-Creation-Date: 2026-12-12T13:57:25+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: quickpostr\n"
 
 #. Plugin Name of the plugin
 #: quickpostr.php
-#: includes/class-privacy.php:219
-#: includes/class-quickpostr.php:214
-#: includes/class-quickpostr.php:228
+#: includes/class-privacy.php:235
+#: includes/class-quickpostr.php:209
+#: includes/class-quickpostr.php:223
 #: includes/class-settings.php:66
 msgid "QuickPostr"
 msgstr ""
@@ -38,22 +38,53 @@ msgstr ""
 msgid "Phil Hoyt"
 msgstr ""
 
-#: includes/class-extensions.php:232
+#. translators: 1: extension name, 2: why the definition was rejected.
+#: includes/class-extensions.php:154
+#, php-format
+msgid "%1$s: %2$s"
+msgstr ""
+
+#: includes/class-extensions.php:184
+msgid "the name must match [a-z0-9-]+"
+msgstr ""
+
+#: includes/class-extensions.php:187
+msgid "the name is reserved for a built-in chip"
+msgstr ""
+
+#: includes/class-extensions.php:190
+msgid "an extension with this name is already registered"
+msgstr ""
+
+#: includes/class-extensions.php:193
+msgid "script must be a registered script handle"
+msgstr ""
+
+#: includes/class-extensions.php:196
+msgid "schema must be a JSON Schema array with a type"
+msgstr ""
+
+#: includes/class-extensions.php:199
+msgid "save_callback must be callable"
+msgstr ""
+
+#: includes/class-extensions.php:202
+msgid "config must be callable when given"
+msgstr ""
+
+#: includes/class-extensions.php:239
 msgid "Values for registered QuickPostr composer extensions, keyed by extension name. Write-only."
 msgstr ""
 
 #: includes/class-privacy.php:50
 #: includes/class-privacy.php:64
-#: includes/class-privacy.php:110
+#: includes/class-privacy.php:118
 msgid "QuickPostr likes"
 msgstr ""
 
 #: includes/class-privacy.php:87
-#: src/blocks/composer/edit.jsx:113
-#: src/blocks/composer/LinkComposer.jsx:203
-#: src/blocks/composer/PhotoComposer.jsx:717
-#: src/blocks/composer/TextComposer.jsx:439
-#: src/blocks/composer/VideoComposer.jsx:347
+#: src/blocks/composer/edit.jsx:138
+#: src/blocks/composer/hooks/useComposerSubmission.js:130
 msgid "Post"
 msgstr ""
 
@@ -66,110 +97,133 @@ msgid "Liked on"
 msgstr ""
 
 #: includes/class-privacy.php:99
-#: src/blocks/like-post/view.js:66
+#: src/blocks/like-post/view.js:120
 msgid "Name"
 msgstr ""
 
 #: includes/class-privacy.php:103
-#: src/blocks/like-post/view.js:70
+#: src/blocks/like-post/view.js:134
 msgid "Email"
 msgstr ""
 
 #: includes/class-privacy.php:111
+msgid "IP address hash"
+msgstr ""
+
+#: includes/class-privacy.php:119
 msgid "Posts you liked through QuickPostr."
 msgstr ""
 
-#: includes/class-privacy.php:207
-msgid "When you like a post, QuickPostr records that like so the count stays accurate and you are not counted twice. If you are logged in, the like is stored against your user account and email address. If you are not logged in, QuickPostr stores the name you enter, the email address you enter if you choose to provide one, and a one-way hash of your IP address. The hash is used only to recognise a repeat like on the same post — your IP address itself is not stored. Likes appear in the personal-data export and are deleted by an erasure request. The like button also remembers in your browser which posts you have liked."
+#: includes/class-privacy.php:223
+msgid "When you like a post, QuickPostr records that like so the count stays accurate and you are not counted twice. If you are logged in, the like is stored against your user account and email address. If you are not logged in, QuickPostr stores the name you enter, the email address you enter if you choose to provide one, and a one-way hash of your IP address. The hash is used only to recognise a repeat like on the same post — your IP address itself is not stored. Likes appear in the personal-data export and are deleted by an erasure request; a like given without an email address cannot be matched to such a request. Likes from an account are deleted with the account. The like button also remembers in your browser which posts you have liked."
 msgstr ""
 
-#: includes/class-privacy.php:208
-msgid "If this site uses the location feature, authors can attach a place to a post. When you add a location, your browser may send your current coordinates or the place name you type to the configured geocoding provider (OpenStreetMap Nominatim, Google, or Mapbox) to look up an address; that provider sees your IP address and the location you searched. The resulting place name and coordinates are stored with the post and shown publicly."
+#: includes/class-privacy.php:224
+msgid "If this site uses the location feature, authors can attach a place to a post. When you add a location, the place name you type or your current coordinates are sent to a geocoding service to look up an address. Unless the site uses Google geocoding, your browser sends them directly to OpenStreetMap Nominatim (run by the OpenStreetMap Foundation), which sees your IP address and the location you searched. With Google geocoding, the request goes through this site's server to Google, so Google does not see your IP address. The resulting place name and coordinates are stored with the post and shown publicly."
 msgstr ""
 
-#: includes/class-privacy.php:209
+#: includes/class-privacy.php:225
 msgid "Photos shared into the composer from a device share sheet are uploaded to this site before you publish. If you do not publish a post using the photo within 24 hours, it is deleted automatically. Photos uploaded through the composer have their camera metadata (including GPS coordinates) removed when the site has image stripping enabled and the image processing library is available; otherwise the metadata is kept with the file."
 msgstr ""
 
-#: includes/class-privacy.php:210
+#: includes/class-privacy.php:226
 msgid "Likes are removed if the post they belong to is deleted, and all like records are removed if the plugin is uninstalled."
 msgstr ""
 
-#: includes/class-quickpostr.php:180
+#: includes/class-quickpostr.php:131
 msgid "QuickPostr Slider"
 msgstr ""
 
-#: includes/class-quickpostr.php:239
+#: includes/class-quickpostr.php:234
 msgid "Composer with post feed"
 msgstr ""
 
-#: includes/class-quickpostr.php:240
+#: includes/class-quickpostr.php:235
 msgid "The QuickPostr composer above a Query Loop of posts, each showing the author avatar, date, actions menu, content, and like and share buttons."
 msgstr ""
 
-#: includes/class-quickpostr.php:304
+#: includes/class-quickpostr.php:309
 msgid "QuickPostr Source"
 msgstr ""
 
-#: includes/class-quickpostr.php:413
-#: src/blocks/composer/Composer.jsx:228
-#: src/blocks/composer/edit.jsx:19
-msgid "Photo"
-msgstr ""
-
-#: includes/class-quickpostr.php:415
-#: src/blocks/composer/Composer.jsx:230
-#: src/blocks/composer/edit.jsx:21
-#: src/blocks/composer/TextComposer.jsx:185
-msgid "Link"
-msgstr ""
-
-#: includes/class-quickpostr.php:417
-#: src/blocks/composer/Composer.jsx:229
-#: src/blocks/composer/edit.jsx:20
-msgid "Video"
-msgstr ""
-
-#: includes/class-quickpostr.php:419
-msgid "Gallery"
-msgstr ""
-
-#: includes/class-quickpostr.php:421
-#: src/blocks/composer/Composer.jsx:227
-#: src/blocks/composer/edit.jsx:18
+#: includes/class-quickpostr.php:408
+#: src/blocks/composer/modes.js:22
+#: src/blocks/composer/useAutoTitle.js:43
 msgid "Status"
 msgstr ""
 
-#: includes/class-rest.php:81
+#: includes/class-quickpostr.php:409
+#: src/blocks/composer/modes.js:23
+#: src/blocks/composer/modes.js:41
+msgid "Photo"
+msgstr ""
+
+#: includes/class-quickpostr.php:410
+#: src/blocks/composer/modes.js:25
+#: src/blocks/composer/modes.js:44
+#: src/blocks/composer/RichEditor.jsx:183
+msgid "Link"
+msgstr ""
+
+#: includes/class-quickpostr.php:411
+#: src/blocks/composer/modes.js:24
+#: src/blocks/composer/modes.js:43
+msgid "Video"
+msgstr ""
+
+#: includes/class-quickpostr.php:412
+#: src/blocks/composer/modes.js:42
+msgid "Gallery"
+msgstr ""
+
+#. translators: PHP date format for the date in an auto-generated post title, see https://www.php.net/manual/datetime.format.php
+#: includes/class-quickpostr.php:424
+msgctxt "auto title date format"
+msgid "M j, Y"
+msgstr ""
+
+#. translators: 1: post kind (Status, Photo, …), 2: date. Title of a post with no text.
+#: includes/class-quickpostr.php:446
+#: src/blocks/composer/useAutoTitle.js:42
+#, php-format,js-format
+msgid "%1$s — %2$s"
+msgstr ""
+
+#: includes/class-rest.php:137
 msgid "Deprecated since 0.21.0: send quickpostr_ext.geo instead. Location metadata written to GeoTagr post meta. Write-only."
 msgstr ""
 
-#: includes/class-rest.php:101
+#: includes/class-rest.php:157
 msgid "VideoMuxr playback and asset IDs. Write-only."
 msgstr ""
 
-#: includes/class-rest.php:496
+#: includes/class-rest.php:567
 msgid "Post not found."
 msgstr ""
 
-#: includes/class-rest.php:536
+#: includes/class-rest.php:659
 msgid "Name is required to like this post."
 msgstr ""
 
-#: includes/class-rest.php:547
+#: includes/class-rest.php:670
 msgid "Likes are unavailable right now."
 msgstr ""
 
-#: includes/class-rest.php:555
+#: includes/class-rest.php:739
+#: src/blocks/like-post/view.js:406
+msgid "Your like could not be saved. Please try again."
+msgstr ""
+
+#: includes/class-rest.php:752
 msgid "Too many likes. Please try again in a minute."
 msgstr ""
 
-#: includes/class-rest.php:611
+#: includes/class-rest.php:766
 msgid "Liked this post."
 msgstr ""
 
-#: includes/class-rest.php:932
-msgid "You must be logged in to access QuickPostr settings."
+#: includes/class-rest.php:1116
+msgid "You must be logged in to use QuickPostr."
 msgstr ""
 
 #: includes/class-settings.php:65
@@ -196,163 +250,159 @@ msgstr ""
 msgid "Hide Admin Bar"
 msgstr ""
 
-#: includes/class-settings.php:126
-msgid "Hide Admin Bar (Administrators)"
-msgstr ""
-
-#: includes/class-settings.php:134
-msgid "Front-End Post Management"
-msgstr ""
-
-#: includes/class-settings.php:142
-msgid "Strip Photo Metadata"
-msgstr ""
-
-#: includes/class-settings.php:150
-msgid "Composer Page"
-msgstr ""
-
-#: includes/class-settings.php:221
-msgid "Controls which roles see the composer on the front end. Who may publish is governed by WordPress capabilities, as in the block editor."
-msgstr ""
-
-#: includes/class-settings.php:232
-msgid "Published"
-msgstr ""
-
-#: includes/class-settings.php:233
-msgid "Draft"
-msgstr ""
-
-#: includes/class-settings.php:257
-msgid "— Uncategorized —"
-msgstr ""
-
-#: includes/class-settings.php:273
+#: includes/class-settings.php:119
 msgid "Hide the WordPress admin bar for non-administrator roles."
 msgstr ""
 
-#: includes/class-settings.php:286
+#: includes/class-settings.php:122
+msgid "Hide Admin Bar (Administrators)"
+msgstr ""
+
+#: includes/class-settings.php:123
 msgid "Also hide the WordPress admin bar for administrators."
 msgstr ""
 
-#: includes/class-settings.php:299
+#: includes/class-settings.php:126
+msgid "Front-End Post Management"
+msgstr ""
+
+#: includes/class-settings.php:127
 msgid "Show Edit (opens the WordPress editor) and Delete actions on posts from the front end."
 msgstr ""
 
-#: includes/class-settings.php:312
+#: includes/class-settings.php:130
+msgid "Strip Photo Metadata"
+msgstr ""
+
+#: includes/class-settings.php:131
 msgid "Strip EXIF metadata (GPS, camera info) from uploaded images. Requires the Imagick PHP extension."
 msgstr ""
 
-#: includes/class-settings.php:328
+#: includes/class-settings.php:151
+msgid "Composer Page"
+msgstr ""
+
+#: includes/class-settings.php:222
+msgid "Controls which roles see the composer on the front end. Who may publish is governed by WordPress capabilities, as in the block editor."
+msgstr ""
+
+#: includes/class-settings.php:233
+msgid "Published"
+msgstr ""
+
+#: includes/class-settings.php:234
+msgid "Draft"
+msgstr ""
+
+#: includes/class-settings.php:258
+msgid "— Uncategorized —"
+msgstr ""
+
+#: includes/class-settings.php:293
 msgid "— Select a page —"
 msgstr ""
 
-#: includes/class-settings.php:334
+#: includes/class-settings.php:299
 msgid "The page containing the Composer block. Used as the PWA start page and the destination when a photo is shared to QuickPostr."
 msgstr ""
 
-#: includes/class-settings.php:357
+#: includes/class-settings.php:322
 msgid "Companion Plugins"
 msgstr ""
 
-#: includes/class-settings.php:362
-#: includes/class-settings.php:370
-#: includes/class-settings.php:376
-msgid "GeoTagr"
-msgstr ""
-
-#: includes/class-settings.php:364
+#: includes/class-settings.php:340
 msgid "Active. Users can tag a location on their posts from the composer."
 msgstr ""
 
 #. translators: %s: link to GeoTagr releases page
-#: includes/class-settings.php:375
+#: includes/class-settings.php:345
 #, php-format
 msgid "Install and activate %s to let users tag a location on their posts directly from the composer."
 msgstr ""
 
-#: includes/class-settings.php:386
-#: includes/class-settings.php:394
-#: includes/class-settings.php:400
-msgid "Better Bookmarks"
+#: includes/class-settings.php:346
+#: includes/class-settings.php:385
+msgid "GeoTagr"
 msgstr ""
 
-#: includes/class-settings.php:388
+#: includes/class-settings.php:351
 msgid "Active. The Link composer will display a rich preview card when users paste a URL."
 msgstr ""
 
 #. translators: %s: link to Better Bookmarks releases page
-#: includes/class-settings.php:399
+#: includes/class-settings.php:356
 #, php-format
 msgid "Install and activate %s to display a rich Open Graph preview card when users paste a URL in the Link composer."
 msgstr ""
 
-#: includes/class-settings.php:410
-#: includes/class-settings.php:418
-#: includes/class-settings.php:432
-#: includes/class-settings.php:438
-msgid "VideoMuxr"
+#: includes/class-settings.php:357
+#: includes/class-settings.php:391
+msgid "Better Bookmarks"
 msgstr ""
 
-#: includes/class-settings.php:412
+#: includes/class-settings.php:362
 msgid "Active. Video uploads route through Mux for transcoding and CDN-hosted playback."
 msgstr ""
 
 #. translators: %s: link to the VideoMuxr settings page
-#: includes/class-settings.php:423
+#: includes/class-settings.php:368
 #, php-format
 msgid "Active but not configured. Add your Mux API credentials in %s to route video uploads through Mux."
 msgstr ""
 
-#: includes/class-settings.php:424
+#: includes/class-settings.php:369
 msgid "Settings → VideoMuxr"
 msgstr ""
 
 #. translators: %s: link to VideoMuxr releases page
-#: includes/class-settings.php:437
+#: includes/class-settings.php:377
 #, php-format
 msgid "Install and activate %s to route video uploads through Mux for transcoding and CDN-hosted playback."
+msgstr ""
+
+#: includes/class-settings.php:378
+#: includes/class-settings.php:397
+msgid "VideoMuxr"
 msgstr ""
 
 #: patterns/post-feed.php:32
 msgid "Sorry, but nothing was found. Please try a search with different keywords."
 msgstr ""
 
-#: src/blocks/composer/render.php:53
+#: src/blocks/composer/render.php:51
 msgid "What's on your mind?"
 msgstr ""
 
-#: src/blocks/like-post/render.php:64
-#: src/blocks/like-post/edit.jsx:15
-#: src/blocks/like-post/view.js:60
-#: src/blocks/like-post/view.js:79
+#: src/blocks/like-post/render.php:83
+#: src/blocks/like-post/edit.jsx:26
+#: src/blocks/like-post/view.js:109
+#: src/blocks/like-post/view.js:174
 msgid "Like this post"
 msgstr ""
 
-#: src/blocks/post-actions/render.php:72
+#: src/blocks/post-actions/render.php:76
 #: src/blocks/post-actions/edit.jsx:15
 msgid "Post actions"
 msgstr ""
 
-#: src/blocks/post-actions/render.php:85
+#: src/blocks/post-actions/render.php:89
 msgid "Edit"
 msgstr ""
 
-#: src/blocks/post-actions/render.php:91
+#: src/blocks/post-actions/render.php:95
 msgid "Delete"
 msgstr ""
 
-#: src/blocks/post-actions/render.php:94
+#: src/blocks/post-actions/render.php:98
 msgid "Delete this post?"
 msgstr ""
 
-#: src/blocks/post-actions/render.php:96
-#: src/blocks/post-actions/view.js:129
+#: src/blocks/post-actions/render.php:100
+#: src/blocks/post-actions/view.js:159
 msgid "Yes, delete"
 msgstr ""
 
-#: src/blocks/post-actions/render.php:99
+#: src/blocks/post-actions/render.php:103
 msgid "Cancel"
 msgstr ""
 
@@ -361,358 +411,398 @@ msgstr ""
 msgid "Share"
 msgstr ""
 
-#: src/blocks/composer/components/DateChip.jsx:96
+#. translators: %d: HTTP status code.
+#: src/blocks/composer/api.js:40
+#, js-format
+msgid "Request failed (HTTP %d)."
+msgstr ""
+
+#. translators: %d: HTTP status code.
+#: src/blocks/composer/api.js:197
+#, js-format
+msgid "Upload failed (HTTP %d)."
+msgstr ""
+
+#: src/blocks/composer/api.js:208
+msgid "Upload failed — network error."
+msgstr ""
+
+#: src/blocks/composer/api.js:213
+msgid "Upload cancelled."
+msgstr ""
+
+#: src/blocks/composer/api.js:248
+msgid "Mux could not process this video."
+msgstr ""
+
+#: src/blocks/composer/api.js:273
+msgid "Timed out waiting for the video to process."
+msgstr ""
+
+#: src/blocks/composer/components/DateChip.jsx:78
 msgid "Now"
 msgstr ""
 
 #. translators: %s: the chosen post date and time.
-#: src/blocks/composer/components/DateChip.jsx:121
+#: src/blocks/composer/components/DateChip.jsx:93
 #, js-format
 msgid "Post date: %s. Change it."
 msgstr ""
 
-#: src/blocks/composer/components/DateChip.jsx:127
+#: src/blocks/composer/components/DateChip.jsx:96
 msgid "Set a post date. Currently now."
 msgstr ""
 
-#: src/blocks/composer/components/DateChip.jsx:152
+#: src/blocks/composer/components/DateChip.jsx:104
 msgid "Reset post date to now"
 msgstr ""
 
-#: src/blocks/composer/components/DateChip.jsx:165
+#: src/blocks/composer/components/DateChip.jsx:110
 msgid "Post date and time"
 msgstr ""
 
-#: src/blocks/composer/components/DateChip.jsx:182
+#: src/blocks/composer/components/DateChip.jsx:127
 msgid "Reset to now"
 msgstr ""
 
-#: src/blocks/composer/components/DateChip.jsx:188
+#: src/blocks/composer/components/DateChip.jsx:133
 msgid "This post will be scheduled, not published immediately."
 msgstr ""
 
-#: src/blocks/composer/components/GeoChip.jsx:67
+#: src/blocks/composer/components/GeoChip.jsx:40
+msgid "Search for a place…"
+msgstr ""
+
+#: src/blocks/composer/components/GeoChip.jsx:44
+msgid "Search location"
+msgstr ""
+
+#: src/blocks/composer/components/GeoChip.jsx:53
+msgid "Search"
+msgstr ""
+
+#: src/blocks/composer/components/GeoChip.jsx:76
+msgid "Location suggestions"
+msgstr ""
+
+#: src/blocks/composer/components/GeoChip.jsx:98
+msgid "OpenStreetMap contributors"
+msgstr ""
+
+#: src/blocks/composer/components/GeoChip.jsx:156
+#: src/blocks/composer/components/GeoChip.jsx:287
+#: src/blocks/composer/components/TermListbox.jsx:94
+msgid "Searching…"
+msgstr ""
+
+#: src/blocks/composer/components/GeoChip.jsx:158
+#: src/blocks/composer/components/GeoChip.jsx:293
+msgid "No results found."
+msgstr ""
+
+#: src/blocks/composer/components/GeoChip.jsx:171
 msgid "Location added"
 msgstr ""
 
-#: src/blocks/composer/components/GeoChip.jsx:68
+#: src/blocks/composer/components/GeoChip.jsx:172
 #: src/blocks/composer/extensions/geo.js:113
 msgid "Location"
 msgstr ""
 
-#: src/blocks/composer/components/GeoChip.jsx:94
-msgid "Could not detect your location. Search for a place instead."
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:99
-msgid "Location permission denied. Search for a place instead."
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:104
-msgid "Location unavailable. Search for a place instead."
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:109
-msgid "Location request timed out. Search for a place instead."
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:114
-msgid "Geolocation is not supported by your browser. Search for a place instead."
-msgstr ""
-
 #. translators: %s: the attached place name.
-#: src/blocks/composer/components/GeoChip.jsx:188
+#: src/blocks/composer/components/GeoChip.jsx:244
 #, js-format
 msgid "Location: %s. Change it."
 msgstr ""
 
-#: src/blocks/composer/components/GeoChip.jsx:194
+#: src/blocks/composer/components/GeoChip.jsx:247
 msgid "Add location"
 msgstr ""
 
-#: src/blocks/composer/components/GeoChip.jsx:216
+#: src/blocks/composer/components/GeoChip.jsx:255
 msgid "Remove location"
 msgstr ""
 
-#: src/blocks/composer/components/GeoChip.jsx:232
+#: src/blocks/composer/components/GeoChip.jsx:267
 msgid "Detecting…"
 msgstr ""
 
-#: src/blocks/composer/components/GeoChip.jsx:233
+#: src/blocks/composer/components/GeoChip.jsx:268
 msgid "Use my current location"
 msgstr ""
 
-#: src/blocks/composer/components/GeoChip.jsx:247
-msgid "Search for a place…"
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:254
-msgid "Search location"
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:263
-msgid "Search"
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:272
-#: src/blocks/composer/components/TermPicker.jsx:435
-msgid "Searching…"
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:284
-msgid "No results found."
-msgstr ""
-
-#: src/blocks/composer/components/GeoChip.jsx:291
-msgid "Location suggestions"
-msgstr ""
-
 #. translators: %s: typed place name
-#: src/blocks/composer/components/GeoChip.jsx:337
+#: src/blocks/composer/components/GeoChip.jsx:311
 #, js-format
 msgid "Use \"%s\" as place name"
 msgstr ""
 
-#: src/blocks/composer/components/TermPicker.jsx:384
+#: src/blocks/composer/components/geoFormat.js:21
+msgid "Location permission denied. Search for a place instead."
+msgstr ""
+
+#: src/blocks/composer/components/geoFormat.js:26
+msgid "Location unavailable. Search for a place instead."
+msgstr ""
+
+#: src/blocks/composer/components/geoFormat.js:31
+msgid "Location request timed out. Search for a place instead."
+msgstr ""
+
+#: src/blocks/composer/components/geoFormat.js:37
+msgid "Geolocation is not supported by your browser. Search for a place instead."
+msgstr ""
+
+#: src/blocks/composer/components/geoFormat.js:42
+msgid "Could not detect your location. Search for a place instead."
+msgstr ""
+
+#: src/blocks/composer/components/TermListbox.jsx:52
 msgid "Popular"
 msgstr ""
 
 #. translators: %s: the term name typed by the user
-#: src/blocks/composer/components/TermPicker.jsx:420
+#: src/blocks/composer/components/TermListbox.jsx:82
 #, js-format
 msgid "Create \"%s\""
 msgstr ""
 
-#: src/blocks/composer/components/TermPicker.jsx:443
+#: src/blocks/composer/components/TermListbox.jsx:102
 msgid "Creating…"
 msgstr ""
 
-#: src/blocks/composer/components/TermPicker.jsx:451
+#: src/blocks/composer/components/TermListbox.jsx:110
 msgid "Already added"
 msgstr ""
 
-#: src/blocks/composer/components/TitleChip.jsx:76
+#: src/blocks/composer/components/TitleChip.jsx:48
 msgid "Title"
 msgstr ""
 
 #. translators: %s: the post title the user typed.
-#: src/blocks/composer/components/TitleChip.jsx:101
+#: src/blocks/composer/components/TitleChip.jsx:62
 #, js-format
 msgid "Post title: %s. Change it."
 msgstr ""
 
-#: src/blocks/composer/components/TitleChip.jsx:107
-msgid "Add a post title (optional)"
+#. translators: %s: the visible title, generated from the post.
+#: src/blocks/composer/components/TitleChip.jsx:67
+#, js-format
+msgid "%s. Add a post title (optional)"
 msgstr ""
 
-#: src/blocks/composer/components/TitleChip.jsx:128
+#: src/blocks/composer/components/TitleChip.jsx:75
 msgid "Use the automatic title"
 msgstr ""
 
-#: src/blocks/composer/components/TitleChip.jsx:141
+#: src/blocks/composer/components/TitleChip.jsx:82
 msgid "Post title (optional)"
 msgstr ""
 
-#: src/blocks/composer/components/TitleChip.jsx:157
+#: src/blocks/composer/components/TitleChip.jsx:96
 msgid "Add a title (optional)"
 msgstr ""
 
-#: src/blocks/composer/components/TitleChip.jsx:166
+#: src/blocks/composer/components/TitleChip.jsx:105
 msgid "Use auto title"
 msgstr ""
 
-#: src/blocks/composer/components/TitleChip.jsx:171
+#: src/blocks/composer/components/TitleChip.jsx:110
 msgid "Leave this empty and QuickPostr names the post for you."
 msgstr ""
 
 #. translators: %s: the date and time the post is scheduled for.
-#: src/blocks/composer/Composer.jsx:166
-#: src/blocks/composer/Composer.jsx:283
+#: src/blocks/composer/Composer.jsx:145
+#: src/blocks/composer/ScheduledNotice.jsx:34
 #, js-format
 msgid "Scheduled for %s."
 msgstr ""
 
-#: src/blocks/composer/Composer.jsx:176
+#: src/blocks/composer/Composer.jsx:155
 msgid "Posted."
 msgstr ""
 
-#: src/blocks/composer/Composer.jsx:213
-msgid "Post type"
-msgstr ""
-
-#: src/blocks/composer/Composer.jsx:292
-msgid "Write another"
-msgstr ""
-
-#: src/blocks/composer/edit.jsx:33
-msgid "Composer Settings"
-msgstr ""
-
-#: src/blocks/composer/edit.jsx:35
-msgid "Default Mode"
-msgstr ""
-
-#: src/blocks/composer/edit.jsx:43
-msgid "Placeholder Text"
-msgstr ""
-
-#: src/blocks/composer/edit.jsx:58
-msgid "QuickPostr Composer — front-end only. Logged-in users with posting capability will see the composer here."
-msgstr ""
-
-#: src/blocks/composer/edit.jsx:91
+#: src/blocks/composer/edit.jsx:44
 msgid "Tap to add a photo"
 msgstr ""
 
-#: src/blocks/composer/edit.jsx:100
+#: src/blocks/composer/edit.jsx:47
 msgid "Tap to add a video"
 msgstr ""
 
-#: src/blocks/composer/edit.jsx:107
-#: src/blocks/composer/LinkComposer.jsx:214
+#: src/blocks/composer/edit.jsx:51
+#: src/blocks/composer/LinkComposer.jsx:133
 msgid "Paste a URL…"
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:95
-msgid "Could not fetch preview. Check the URL and try again."
+#: src/blocks/composer/edit.jsx:68
+msgid "Composer Settings"
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:179
-#: src/blocks/composer/PhotoComposer.jsx:426
-#: src/blocks/composer/TextComposer.jsx:409
-#: src/blocks/composer/VideoComposer.jsx:304
+#: src/blocks/composer/edit.jsx:70
+msgid "Default Mode"
+msgstr ""
+
+#: src/blocks/composer/edit.jsx:78
+msgid "Placeholder Text"
+msgstr ""
+
+#: src/blocks/composer/edit.jsx:109
+msgid "QuickPostr Composer — front-end only. Logged-in users with posting capability will see the composer here."
+msgstr ""
+
+#: src/blocks/composer/hooks/useComposerSubmission.js:113
 msgid "Failed to publish. Please try again."
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:202
-#: src/blocks/composer/PhotoComposer.jsx:716
-#: src/blocks/composer/TextComposer.jsx:438
-#: src/blocks/composer/VideoComposer.jsx:346
+#: src/blocks/composer/hooks/useComposerSubmission.js:129
 msgid "Save Draft"
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:213
+#: src/blocks/composer/LinkComposer.jsx:79
+msgid "Could not fetch preview. Check the URL and try again."
+msgstr ""
+
+#: src/blocks/composer/LinkComposer.jsx:132
 msgid "Paste a URL and press Enter…"
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:220
+#: src/blocks/composer/LinkComposer.jsx:139
 msgid "URL"
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:231
+#: src/blocks/composer/LinkComposer.jsx:150
 msgid "Fetching preview…"
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:235
-#: src/blocks/composer/PhotoComposer.jsx:528
+#: src/blocks/composer/LinkComposer.jsx:154
+#: src/blocks/composer/PhotoComposer.jsx:320
 msgid "Preview"
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:292
+#: src/blocks/composer/LinkComposer.jsx:182
 msgid "Saving…"
 msgstr ""
 
-#: src/blocks/composer/LinkComposer.jsx:298
-#: src/blocks/composer/PhotoComposer.jsx:724
-#: src/blocks/composer/TextComposer.jsx:513
-#: src/blocks/composer/VideoComposer.jsx:552
+#: src/blocks/composer/LinkComposer.jsx:188
+#: src/blocks/composer/PhotoComposer.jsx:440
+#: src/blocks/composer/TextComposer.jsx:174
+#: src/blocks/composer/VideoComposer.jsx:327
 msgid "Posted!"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:62
+#: src/blocks/composer/MediaDropzone.jsx:89
+msgid "browse files"
+msgstr ""
+
+#: src/blocks/composer/MediaDropzone.jsx:93
+msgid ", or"
+msgstr ""
+
+#: src/blocks/composer/MediaDropzone.jsx:99
+msgid "choose from library"
+msgstr ""
+
+#: src/blocks/composer/ModeBar.jsx:17
+msgid "Post type"
+msgstr ""
+
+#: src/blocks/composer/PhotoComposer.jsx:28
 msgid "Please select image files only."
 msgstr ""
 
 #. translators: %d: maximum file size in MB
-#: src/blocks/composer/PhotoComposer.jsx:68
-#: src/blocks/composer/VideoComposer.jsx:120
+#: src/blocks/composer/PhotoComposer.jsx:34
+#: src/blocks/composer/VideoComposer.jsx:117
 #, js-format
 msgid "File too large — maximum size is %d MB."
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:274
+#: src/blocks/composer/PhotoComposer.jsx:223
 msgid "Select Photos"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:275
+#: src/blocks/composer/PhotoComposer.jsx:224
 msgid "Use selected photos"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:486
+#: src/blocks/composer/PhotoComposer.jsx:291
 msgid "Drop photos here,"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:493
-#: src/blocks/composer/VideoComposer.jsx:405
-msgid "browse files"
-msgstr ""
-
-#: src/blocks/composer/PhotoComposer.jsx:497
-#: src/blocks/composer/VideoComposer.jsx:409
-msgid ", or"
-msgstr ""
-
-#: src/blocks/composer/PhotoComposer.jsx:503
-#: src/blocks/composer/VideoComposer.jsx:415
-msgid "choose from library"
-msgstr ""
-
-#: src/blocks/composer/PhotoComposer.jsx:535
+#: src/blocks/composer/PhotoComposer.jsx:327
 msgid "Remove photo"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:545
-#: src/blocks/composer/PhotoComposer.jsx:648
+#: src/blocks/composer/PhotoComposer.jsx:337
+#: src/blocks/composer/PhotoStripItem.jsx:90
 msgid "Alt text"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:553
+#: src/blocks/composer/PhotoComposer.jsx:345
 msgid "Describe the image for people who cannot see it"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:616
+#: src/blocks/composer/PhotoComposer.jsx:394
+msgid "Clear all photos"
+msgstr ""
+
+#: src/blocks/composer/PhotoComposer.jsx:397
+msgid "Clear"
+msgstr ""
+
+#: src/blocks/composer/PhotoComposer.jsx:405
+#: src/blocks/composer/VideoComposer.jsx:290
+msgid "Add a caption… (optional)"
+msgstr ""
+
+#: src/blocks/composer/PhotoComposer.jsx:413
+msgid "Photo caption"
+msgstr ""
+
+#: src/blocks/composer/PhotoComposer.jsx:433
+#: src/blocks/composer/TextComposer.jsx:160
+#: src/blocks/composer/TextComposer.jsx:166
+#: src/blocks/composer/VideoComposer.jsx:235
+msgid "Publishing…"
+msgstr ""
+
+#: src/blocks/composer/PhotoStripItem.jsx:66
 msgid "Move photo left"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:631
+#: src/blocks/composer/PhotoStripItem.jsx:78
 msgid "Move photo right"
 msgstr ""
 
 #. translators: %d: 1-based position of the photo in the gallery
-#: src/blocks/composer/PhotoComposer.jsx:651
+#: src/blocks/composer/PhotoStripItem.jsx:93
 #, js-format
 msgid "Alt text for photo %d"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:662
-msgid "Clear all photos"
+#: src/blocks/composer/RichEditor.jsx:153
+msgid "Enter URL:"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:665
-msgid "Clear"
+#: src/blocks/composer/RichEditor.jsx:166
+msgid "Formatting"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:673
-#: src/blocks/composer/VideoComposer.jsx:457
-msgid "Add a caption… (optional)"
+#: src/blocks/composer/RichEditor.jsx:169
+msgid "Bold"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:681
-msgid "Photo caption"
+#: src/blocks/composer/RichEditor.jsx:176
+msgid "Italic"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:706
-#: src/blocks/composer/PhotoComposer.jsx:713
-#: src/blocks/composer/TextComposer.jsx:499
-#: src/blocks/composer/TextComposer.jsx:505
-#: src/blocks/composer/VideoComposer.jsx:343
-#: src/blocks/composer/VideoComposer.jsx:541
-msgid "Publishing…"
+#: src/blocks/composer/RichEditor.jsx:201
+msgid "Post content"
 msgstr ""
 
-#: src/blocks/composer/PhotoComposer.jsx:707
-#: src/blocks/composer/VideoComposer.jsx:542
-msgid "Submit"
+#: src/blocks/composer/ScheduledNotice.jsx:43
+msgid "Write another"
 msgstr ""
 
 #: src/blocks/composer/TagInput.jsx:68
@@ -743,137 +833,119 @@ msgstr ""
 msgid "Remove tag %s"
 msgstr ""
 
-#: src/blocks/composer/TextComposer.jsx:155
-msgid "Enter URL:"
-msgstr ""
-
-#: src/blocks/composer/TextComposer.jsx:168
-msgid "Formatting"
-msgstr ""
-
-#: src/blocks/composer/TextComposer.jsx:171
-msgid "Bold"
-msgstr ""
-
-#: src/blocks/composer/TextComposer.jsx:178
-msgid "Italic"
-msgstr ""
-
-#: src/blocks/composer/TextComposer.jsx:203
-msgid "Post content"
-msgstr ""
-
-#: src/blocks/composer/TextComposer.jsx:447
+#: src/blocks/composer/TextComposer.jsx:112
 msgid "Resume your saved draft?"
 msgstr ""
 
-#: src/blocks/composer/TextComposer.jsx:455
+#: src/blocks/composer/TextComposer.jsx:120
 msgid "Resume"
 msgstr ""
 
-#: src/blocks/composer/TextComposer.jsx:462
+#: src/blocks/composer/TextComposer.jsx:127
 msgid "Discard"
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:110
+#: src/blocks/composer/VideoComposer.jsx:107
 msgid "Please select a video file."
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:156
+#: src/blocks/composer/VideoComposer.jsx:138
 msgid "Select Video"
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:157
+#: src/blocks/composer/VideoComposer.jsx:139
 msgid "Use this video"
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:337
+#: src/blocks/composer/VideoComposer.jsx:229
 msgid "Uploading…"
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:340
+#: src/blocks/composer/VideoComposer.jsx:232
 msgid "Processing…"
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:398
+#: src/blocks/composer/VideoComposer.jsx:245
 msgid "Drop a video here,"
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:446
+#: src/blocks/composer/VideoComposer.jsx:279
 msgid "Remove video"
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:465
+#: src/blocks/composer/VideoComposer.jsx:298
 msgid "Video caption"
 msgstr ""
 
 #. translators: %d: upload progress percentage
-#: src/blocks/composer/VideoComposer.jsx:494
+#: src/blocks/composer/VideoUploadStatus.jsx:32
+#: src/blocks/composer/VideoUploadStatus.jsx:69
 #, js-format
 msgid "Uploading… %d%%"
 msgstr ""
 
-#: src/blocks/composer/VideoComposer.jsx:512
+#: src/blocks/composer/VideoUploadStatus.jsx:42
+#: src/blocks/composer/VideoUploadStatus.jsx:85
 msgid "Processing video… this can take a minute."
 msgstr ""
 
-#: src/blocks/like-post/view.js:37
+#: src/blocks/like-post/view.js:86
 msgid "Log in to like and unlike posts on future visits."
 msgstr ""
 
-#: src/blocks/like-post/view.js:43
+#: src/blocks/like-post/view.js:92
 msgid "Log In"
 msgstr ""
 
-#: src/blocks/like-post/view.js:47
+#: src/blocks/like-post/view.js:98
 msgid "or"
 msgstr ""
 
-#: src/blocks/like-post/view.js:55
-msgid "Close"
-msgstr ""
-
-#: src/blocks/like-post/view.js:72
+#: src/blocks/like-post/view.js:136
 msgid "(optional)"
 msgstr ""
 
-#: src/blocks/like-post/view.js:165
+#: src/blocks/like-post/view.js:164
+msgid "Close"
+msgstr ""
+
+#: src/blocks/like-post/view.js:277
 msgid "Request failed"
 msgstr ""
 
-#: src/blocks/like-post/view.js:183
+#: src/blocks/like-post/view.js:295
 msgid "Something went wrong. Please try again."
 msgstr ""
 
-#: src/blocks/post-actions/view.js:112
+#: src/blocks/post-actions/view.js:142
 msgid "Could not delete the post."
 msgstr ""
 
-#: src/blocks/post-actions/view.js:194
-msgid "Deleting…"
-msgstr ""
-
-#: src/blocks/post-actions/view.js:213
+#: src/blocks/post-actions/view.js:172
 msgid "Post deleted."
 msgstr ""
 
-#: src/blocks/share-post/view.js:18
+#: src/blocks/post-actions/view.js:202
+msgid "Deleting…"
+msgstr ""
+
+#: src/blocks/share-post/view.js:31
 msgid "Copy link"
 msgstr ""
 
-#: src/blocks/share-post/view.js:19
+#: src/blocks/share-post/view.js:32
 msgid "Copied!"
 msgstr ""
 
-#: src/blocks/share-post/view.js:20
+#: src/blocks/share-post/view.js:33
 msgid "Copy failed"
 msgstr ""
 
-#: src/blocks/share-post/view.js:79
+#: src/blocks/share-post/view.js:92
 msgid "X / Twitter"
 msgstr ""
 
-#: src/blocks/share-post/view.js:87
+#: src/blocks/share-post/view.js:100
 msgid "Facebook"
 msgstr ""
 
@@ -883,29 +955,29 @@ msgstr ""
 msgid "Image %1$d of %2$d"
 msgstr ""
 
-#: src/gallery-slider/view.js:89
-msgid "Previous image"
-msgstr ""
-
-#: src/gallery-slider/view.js:105
-msgid "Next image"
-msgstr ""
-
-#: src/gallery-slider/view.js:121
+#: src/gallery-slider/view.js:75
 msgid "Gallery navigation"
 msgstr ""
 
-#: src/gallery-slider/view.js:299
+#: src/gallery-slider/view.js:209
 msgid "Use the left and right arrow keys to change slides."
 msgstr ""
 
 #. translators: screen-reader description of the gallery widget type
-#: src/gallery-slider/view.js:310
+#: src/gallery-slider/view.js:220
 msgid "carousel"
 msgstr ""
 
-#: src/gallery-slider/view.js:314
+#: src/gallery-slider/view.js:224
 msgid "Image gallery"
+msgstr ""
+
+#: src/gallery-slider/view.js:278
+msgid "Previous image"
+msgstr ""
+
+#: src/gallery-slider/view.js:289
+msgid "Next image"
 msgstr ""
 
 #: src/blocks/composer/block.json

@@ -4,7 +4,7 @@ Tags: composer, post, social, front-end, gutenberg
 Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.22.0
+Stable tag: 0.22.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -110,6 +110,20 @@ Yes. A companion plugin registers an extension in PHP, with a schema for its val
 QuickPostr adds suggested text covering all of this under Settings > Privacy > Policy Guide. Uninstalling removes all like records, pending shared uploads, the plugin's post meta, options and transients. Posts written through the composer are kept.
 
 == Changelog ==
+
+= 0.22.1 =
+* Fixed photo previews going blank in the composer after editing alt text or reordering photos.
+* Fixed a failed like being reported as a success, and like buttons for the same post on one page now stay in step.
+* Fixed composer captions and block attributes so special characters are escaped in the saved post.
+* Fixed anonymous like limits so a visitor cannot get around them by rotating IPv6 addresses or sending requests at the same moment.
+* Fixed the share target to refuse requests from a sandboxed or unknown origin, and the share menu to set its labels as text.
+* Fixed uninstall to remove all plugin data, including unpublished shared photos, on every site of a multisite network. Deleting a user now deletes their likes.
+* Fixed the personal-data export so it includes every like and the stored IP address hash.
+* Added OpenStreetMap attribution under location search results, and location lookups are now cached and throttled.
+* Fixed screen reader support: the like count, the title chip and the submit buttons have accurate names, location search and video upload progress are announced, focus stays put while a request runs, and the rich editor and like dialog show a visible focus ring.
+* Fixed untranslated composer errors and auto titles.
+* Changed the front-end scripts to load with the defer strategy, and the media library now loads only for users who can upload.
+* Tested with PHP 8.6.
 
 = 0.22.0 =
 * Changed the Location chip to come from GeoTagr when GeoTagr 0.11.0 or later is active. GeoTagr now registers the geo extension itself; QuickPostr's built-in chip stays as a fallback for older GeoTagr versions, and the quickpostr_geo field is unchanged.
