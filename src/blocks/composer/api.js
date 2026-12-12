@@ -10,14 +10,45 @@ import { __, sprintf } from '@wordpress/i18n';
 const config = window.quickpostrConfig ?? {};
 
 /**
+ * Absolute URL for a REST route.
+ *
+ * @param {string} path — relative to restUrl, e.g. '/wp/v2/posts'
+ * @return {string} Absolute URL.
+ */
+function restUrl( path ) {
+	return ( config.restUrl ?? '' ).replace( /\/$/, '' ) + path;
+}
+
+/**
+ * Throw for a non-2xx response, using the REST error message when the body
+ * carries one and a status-code message otherwise.
+ *
+ * @param {Response} res
+ * @return {Promise<void>} Resolves when the response is ok.
+ */
+async function assertOk( res ) {
+	if ( res.ok ) {
+		return;
+	}
+	let message = sprintf(
+		/* translators: %d: HTTP status code. */
+		__( 'Request failed (HTTP %d).', 'quickpostr' ),
+		res.status
+	);
+	try {
+		const data = await res.json();
+		message = data.message ?? message;
+	} catch ( _ ) {}
+	throw new Error( message );
+}
+
+/**
  * @param {string}      method
  * @param {string}      path   — relative to restUrl, e.g. '/wp/v2/posts'
  * @param {object|null} body
  * @return {Promise<unknown>} Parsed JSON response.
  */
 async function request( method, path, body = null ) {
-	const url = ( config.restUrl ?? '' ).replace( /\/$/, '' ) + path;
-
 	const headers = {
 		'X-WP-Nonce': config.nonce ?? '',
 	};
@@ -29,21 +60,8 @@ async function request( method, path, body = null ) {
 		init.body = JSON.stringify( body );
 	}
 
-	const res = await fetch( url, init );
-
-	if ( ! res.ok ) {
-		let message = sprintf(
-			/* translators: %d: HTTP status code. */
-			__( 'Request failed (HTTP %d).', 'quickpostr' ),
-			res.status
-		);
-		try {
-			const data = await res.json();
-			message = data.message ?? message;
-		} catch ( _ ) {}
-		throw new Error( message );
-	}
-
+	const res = await fetch( restUrl( path ), init );
+	await assertOk( res );
 	return res.json();
 }
 
@@ -91,9 +109,7 @@ export function buildQuickpostrFields( video = null ) {
  * @return {Promise<object>} The created media object (includes source_url).
  */
 export async function uploadMedia( file, alt = '' ) {
-	const url = ( config.restUrl ?? '' ).replace( /\/$/, '' ) + '/wp/v2/media';
-
-	const res = await fetch( url, {
+	const res = await fetch( restUrl( '/wp/v2/media' ), {
 		method: 'POST',
 		headers: {
 			'X-WP-Nonce': config.nonce ?? '',
@@ -105,19 +121,7 @@ export async function uploadMedia( file, alt = '' ) {
 		credentials: 'include',
 		body: file,
 	} );
-
-	if ( ! res.ok ) {
-		let message = sprintf(
-			/* translators: %d: HTTP status code. */
-			__( 'Request failed (HTTP %d).', 'quickpostr' ),
-			res.status
-		);
-		try {
-			const data = await res.json();
-			message = data.message ?? message;
-		} catch ( _ ) {}
-		throw new Error( message );
-	}
+	await assertOk( res );
 
 	const media = await res.json();
 

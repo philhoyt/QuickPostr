@@ -119,3 +119,92 @@ describe( 'VideoMuxr api helpers', () => {
 		} );
 	} );
 } );
+
+describe( 'uploadMedia', () => {
+	let api;
+
+	beforeEach( () => {
+		window.quickpostrConfig = {
+			restUrl: 'https://example.com/wp-json/',
+			nonce: 'test-nonce',
+		};
+		jest.resetModules();
+		api = require( './api.js' );
+		global.fetch = jest.fn();
+	} );
+
+	afterEach( () => {
+		delete global.fetch;
+	} );
+
+	const file = { name: 'my photo.jpg', type: 'image/jpeg' };
+
+	it( 'POSTs the raw file to the media route', async () => {
+		global.fetch.mockResolvedValueOnce( {
+			ok: true,
+			status: 201,
+			json: async () => ( { id: 7, source_url: 'https://x/a.jpg' } ),
+		} );
+
+		await expect( api.uploadMedia( file ) ).resolves.toEqual( {
+			id: 7,
+			source_url: 'https://x/a.jpg',
+		} );
+		const [ url, init ] = global.fetch.mock.calls[ 0 ];
+		expect( url ).toBe( 'https://example.com/wp-json/wp/v2/media' );
+		expect( init.method ).toBe( 'POST' );
+		expect( init.body ).toBe( file );
+		expect( init.headers ).toEqual( {
+			'X-WP-Nonce': 'test-nonce',
+			'Content-Disposition': 'attachment; filename="my%20photo.jpg"',
+			'Content-Type': 'image/jpeg',
+		} );
+		expect( global.fetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'writes the alt text in a follow-up request', async () => {
+		global.fetch
+			.mockResolvedValueOnce( {
+				ok: true,
+				status: 201,
+				json: async () => ( { id: 7, alt_text: '' } ),
+			} )
+			.mockResolvedValueOnce( {
+				ok: true,
+				status: 200,
+				json: async () => ( { id: 7, alt_text: 'A dog' } ),
+			} );
+
+		await expect( api.uploadMedia( file, '  A dog ' ) ).resolves.toEqual( {
+			id: 7,
+			alt_text: 'A dog',
+		} );
+		const [ url, init ] = global.fetch.mock.calls[ 1 ];
+		expect( url ).toBe( 'https://example.com/wp-json/wp/v2/media/7' );
+		expect( JSON.parse( init.body ) ).toEqual( { alt_text: 'A dog' } );
+	} );
+
+	it( 'throws the server message on a failed upload', async () => {
+		global.fetch.mockResolvedValueOnce( {
+			ok: false,
+			status: 413,
+			json: async () => ( { message: 'File is too big' } ),
+		} );
+		await expect( api.uploadMedia( file ) ).rejects.toThrow(
+			'File is too big'
+		);
+	} );
+
+	it( 'falls back to the status message without a JSON body', async () => {
+		global.fetch.mockResolvedValueOnce( {
+			ok: false,
+			status: 500,
+			json: async () => {
+				throw new SyntaxError( 'not json' );
+			},
+		} );
+		await expect( api.uploadMedia( file ) ).rejects.toThrow(
+			'Request failed (HTTP 500).'
+		);
+	} );
+} );
