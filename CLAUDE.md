@@ -32,7 +32,7 @@ npm run test:unit          # Jest
 npm run test:e2e           # Playwright, against the wp-env site (starts it if needed)
 
 # WordPress environments (Docker, via @wordpress/env)
-npm run env:start          # E2E + manual-check site, WordPress 7.1.3 on :8888
+npm run env:start          # E2E + manual-check site, WordPress 7.2 on :8888
 npm run env:stop
 npm run env:phpunit:start  # separate environment on :8890, PHPUnit only
 npm run env:phpunit:stop
@@ -49,7 +49,7 @@ PHPUnit one; wp-env ships the core test library and sets `WP_TESTS_DIR`
 inside its containers. The unit suite (`composer test`) needs neither Docker
 nor WordPress.
 
-Both files pin `core` to `WordPress/WordPress#7.1.3` and `phpVersion` to the
+Both files pin `core` to `WordPress/WordPress#7.2` and `phpVersion` to the
 plugin minimum. `/wp-compat` is what moves those deliberately.
 
 If another wp-env project already holds those ports, set `port` in the

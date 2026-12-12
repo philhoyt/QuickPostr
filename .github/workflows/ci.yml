@@ -100,7 +100,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Start the PHPUnit WordPress environment
-        # Pinned to WordPress 7.1.3 in .wp-env.phpunit.json so a WordPress
+        # Pinned to WordPress 7.2 in .wp-env.phpunit.json so a WordPress
         # release cannot turn CI red on an unrelated PR. wp-env ships the core
         # test library and sets WP_TESTS_DIR inside the container.
         run: npm run env:phpunit:start

@@ -142,7 +142,7 @@ composer test:coverage    # integration suite with line coverage (wp-env with Xd
 The integration and E2E suites run in [`@wordpress/env`](https://www.npmjs.com/package/@wordpress/env) and need Docker. There are two environments on purpose: `WP_UnitTestCase` drops every table in the database it connects to, so PHPUnit never shares the E2E site.
 
 ```bash
-npm run env:start          # WordPress 7.1.3 on http://localhost:8888 with the plugin and the fixture companion active
+npm run env:start          # WordPress 7.2 on http://localhost:8888 with the plugin and the fixture companion active
 npm run test:e2e           # Playwright specs in tests/e2e/specs (starts the environment if needed)
 npm run env:stop
 
