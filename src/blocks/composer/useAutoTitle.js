@@ -1,4 +1,6 @@
+import { __, sprintf } from '@wordpress/i18n';
 import { CAPTION_TITLE_MODES, TITLE_FALLBACK_LABELS } from './modes.js';
+import { titleDateString } from './postDate.js';
 
 /**
  * Longest title kept verbatim; longer sources are truncated to this many
@@ -25,24 +27,22 @@ export const TITLE_MIN_BREAK = 30;
  * @param {string}                                  text    — post content (plain text)
  * @param {string}                                  caption — caption for media modes
  * @param {string}                                  dateStr — date label for the empty-source fallback; defaults
- *                                                          to today in the browser's timezone. Callers should
+ *                                                          to today in the site's timezone. Callers should
  *                                                          pass titleDateString( postDate ) so a backdated
  *                                                          post previews its own date, the way PHP does.
  * @return {string} Generated post title.
  */
 export function generateTitle( mode, text, caption, dateStr = '' ) {
-	let date = dateStr;
-	if ( ! date ) {
-		const now = new Date();
-		const month = now.toLocaleString( 'en-US', { month: 'short' } );
-		date = `${ month } ${ now.getDate() }, ${ now.getFullYear() }`;
-	}
-
 	const usesCaption = CAPTION_TITLE_MODES.includes( mode );
 	const source = ( usesCaption ? caption : text ).trim();
 
 	if ( ! source ) {
-		return `${ TITLE_FALLBACK_LABELS[ mode ] ?? 'Status' } — ${ date }`;
+		return sprintf(
+			/* translators: 1: post kind (Status, Photo, …), 2: date. Title of a post with no text. */
+			__( '%1$s — %2$s', 'quickpostr' ),
+			TITLE_FALLBACK_LABELS[ mode ] ?? __( 'Status', 'quickpostr' ),
+			dateStr || titleDateString( '' )
+		);
 	}
 
 	if ( source.length <= TITLE_MAX_CHARS ) {

@@ -51,6 +51,8 @@ $qp_config = array(
 		'placeholderText' => $attributes['placeholderText'] ?? __( "What's on your mind?", 'quickpostr' ),
 	),
 	'maxUploadSize'             => wp_max_upload_size(),
+	// The translated date format of auto titles, so the preview matches PHP.
+	'titleDateFormat'           => QuickPostr::title_date_format(),
 	// Clock data for the composer's date control. serverNow is the authoritative
 	// anchor: the browser advances it with elapsed time rather than trusting the
 	// device clock, which may be wrong or set to another timezone. timezoneString

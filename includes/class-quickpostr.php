@@ -414,11 +414,12 @@ class QuickPostr {
 	}
 
 	/**
-	 * PHP date format of the date in a generated title.
+	 * PHP date format of the date in a generated title. The composer formats
+	 * its title preview with the same string, via render.php.
 	 *
 	 * @return string
 	 */
-	private static function title_date_format(): string {
+	public static function title_date_format(): string {
 		/* translators: PHP date format for the date in an auto-generated post title, see https://www.php.net/manual/datetime.format.php */
 		return _x( 'M j, Y', 'auto title date format', 'quickpostr' );
 	}

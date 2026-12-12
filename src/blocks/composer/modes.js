@@ -34,12 +34,12 @@ export const CAPTION_TITLE_MODES = [ 'photo', 'gallery', 'video' ];
 
 /**
  * Title labels for a post with no source text, keyed by generateTitle() mode;
- * any other mode is a 'Status'. Untranslated: they mirror the labels
- * QuickPostr::generate_title() uses for the stored title.
+ * any other mode is a 'Status'. Same strings as QuickPostr::format_labels(),
+ * which labels the stored title.
  */
 export const TITLE_FALLBACK_LABELS = {
-	photo: 'Photo',
-	gallery: 'Gallery',
-	video: 'Video',
-	link: 'Link',
+	photo: __( 'Photo', 'quickpostr' ),
+	gallery: __( 'Gallery', 'quickpostr' ),
+	video: __( 'Video', 'quickpostr' ),
+	link: __( 'Link', 'quickpostr' ),
 };
