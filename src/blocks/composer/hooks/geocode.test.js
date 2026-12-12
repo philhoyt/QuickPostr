@@ -7,6 +7,8 @@ import {
 	googleProxyConfig,
 	reverseGeocode,
 	forwardGeocode,
+	resetNominatimState,
+	NOMINATIM_INTERVAL_MS,
 } from './geocode.js';
 
 const PROXY = 'https://example.test/wp-json/geotagr/v1/geocode';
@@ -29,6 +31,51 @@ function requestedUrl() {
 afterEach( () => {
 	delete window.quickpostrConfig;
 	delete global.fetch;
+	resetNominatimState();
+	jest.useRealTimers();
+} );
+
+describe( 'Nominatim throttle and cache (PRV-07)', () => {
+	it( 'spaces search and reverse requests one interval apart', async () => {
+		jest.useFakeTimers();
+		mockFetch( [] );
+
+		forwardGeocode( 'Cleveland' );
+		reverseGeocode( 41.5, -81.7 );
+		await jest.advanceTimersByTimeAsync( 0 );
+		expect( global.fetch ).toHaveBeenCalledTimes( 1 );
+
+		await jest.advanceTimersByTimeAsync( NOMINATIM_INTERVAL_MS );
+		expect( global.fetch ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'answers a repeated search from the cache', async () => {
+		mockFetch( [] );
+
+		await forwardGeocode( 'Cleveland' );
+		await forwardGeocode( 'Cleveland' );
+
+		expect( global.fetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'does not cache a failed lookup', async () => {
+		jest.useFakeTimers();
+		global.fetch = jest
+			.fn()
+			.mockRejectedValueOnce( new Error( 'offline' ) )
+			.mockResolvedValue( { json: () => Promise.resolve( [] ) } );
+
+		const first = forwardGeocode( 'Akron' );
+		const firstSettled = expect( first ).rejects.toThrow( 'offline' );
+		await jest.advanceTimersByTimeAsync( 0 );
+		await firstSettled;
+
+		const second = forwardGeocode( 'Akron' );
+		await jest.advanceTimersByTimeAsync( NOMINATIM_INTERVAL_MS );
+		await expect( second ).resolves.toEqual( [] );
+
+		expect( global.fetch ).toHaveBeenCalledTimes( 2 );
+	} );
 } );
 
 describe( 'usesNominatim / googleProxyConfig', () => {

@@ -10,6 +10,44 @@
 export const NOMINATIM = 'https://nominatim.openstreetmap.org';
 
 /**
+ * Nominatim's usage policy allows one request per second per client. Every
+ * caller (search and reverse geocoding, every chip on the page) shares this
+ * one clock.
+ */
+export const NOMINATIM_INTERVAL_MS = 1000;
+
+let nextNominatimSlot = 0;
+
+/**
+ * Answers already fetched this page load, keyed by request URL. Repeating a
+ * search or re-detecting the same spot costs no request.
+ *
+ * @type {Map<string, Promise<Object|Array|null>>}
+ */
+const nominatimCache = new Map();
+
+/**
+ * Resolve when this caller may send its Nominatim request, reserving the
+ * slot so concurrent callers queue one second apart.
+ *
+ * @return {Promise<void>} Resolves at the reserved time.
+ */
+function waitForNominatimSlot() {
+	const now = Date.now();
+	const at = Math.max( now, nextNominatimSlot );
+	nextNominatimSlot = at + NOMINATIM_INTERVAL_MS;
+	return new Promise( ( resolve ) => setTimeout( resolve, at - now ) );
+}
+
+/**
+ * Forget cached answers and the throttle clock. For tests.
+ */
+export function resetNominatimState() {
+	nominatimCache.clear();
+	nextNominatimSlot = 0;
+}
+
+/**
  * The GeoTagr proxy config when lookups go through it, otherwise null.
  *
  * @return {Object|null} The geoTagrGeocoding config, or null for Nominatim.
@@ -57,8 +95,18 @@ async function fetchProxy( geoConfig, params ) {
  */
 async function fetchNominatim( endpoint, params ) {
 	const qs = new URLSearchParams( params );
-	const res = await fetch( `${ NOMINATIM }/${ endpoint }?${ qs }` );
-	return res.json();
+	const url = `${ NOMINATIM }/${ endpoint }?${ qs }`;
+
+	if ( ! nominatimCache.has( url ) ) {
+		const request = waitForNominatimSlot()
+			.then( () => fetch( url ) )
+			.then( ( res ) => res.json() );
+		// A failed lookup is not cached, so a retry asks again.
+		request.catch( () => nominatimCache.delete( url ) );
+		nominatimCache.set( url, request );
+	}
+
+	return nominatimCache.get( url );
 }
 
 /**
