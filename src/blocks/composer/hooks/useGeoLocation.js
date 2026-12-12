@@ -1,13 +1,11 @@
 import { useState } from '@wordpress/element';
-
-const NOMINATIM = 'https://nominatim.openstreetmap.org';
+import { reverseGeocode } from './geocode.js';
 
 /**
  * Hook wrapping the browser Geolocation API + provider-aware reverse geocode.
  *
- * Reads window.quickpostrConfig.geoTagrGeocoding to determine the provider.
- * Google uses GeoTagr's server-side proxy (keeps the API key out of the
- * browser). All other providers call Nominatim directly.
+ * The provider choice and requests live in geocode.js; this hook only owns
+ * the browser position request and the loading flag.
  *
  * Returns { detect, loading } where detect() is an async function that:
  *  - Requests the user's current position
@@ -34,45 +32,7 @@ export default function useGeoLocation() {
 			} );
 
 			const { latitude: lat, longitude: lng } = position.coords;
-			const geoConfig = window.quickpostrConfig?.geoTagrGeocoding;
-			const provider = geoConfig?.provider ?? 'nominatim';
-
-			if ( provider === 'google' && geoConfig?.proxyUrl ) {
-				const url = new URL( geoConfig.proxyUrl );
-				url.searchParams.set( 'type', 'reverse' );
-				url.searchParams.set( 'lat', lat );
-				url.searchParams.set( 'lng', lng );
-
-				const res = await fetch( url.toString(), {
-					headers: { 'X-WP-Nonce': geoConfig.nonce ?? '' },
-				} );
-				const data = await res.json();
-
-				return {
-					lat,
-					lng,
-					place: data?.name || '',
-					address: data?.address || '',
-				};
-			}
-
-			// Nominatim (default, also used as Mapbox fallback).
-			const qs = new URLSearchParams( { lat, lon: lng, format: 'json' } );
-			const res = await fetch( `${ NOMINATIM }/reverse?${ qs }` );
-			const data = await res.json();
-
-			const place =
-				data.name ||
-				( data.display_name
-					? data.display_name.split( ',' )[ 0 ].trim()
-					: '' );
-
-			return {
-				lat,
-				lng,
-				place,
-				address: data.display_name || '',
-			};
+			return await reverseGeocode( lat, lng );
 		} finally {
 			setLoading( false );
 		}

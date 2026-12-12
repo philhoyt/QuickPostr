@@ -2,17 +2,7 @@ import { useState, useRef, useEffect, useId } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import useGeoLocation from '../hooks/useGeoLocation.js';
 import useNominatimSearch from '../hooks/useNominatimSearch.js';
-
-/**
- * Whether lookups go to OpenStreetMap Nominatim. Only GeoTagr's Google
- * setting with a server proxy goes elsewhere; the hooks make the same check.
- *
- * @return {boolean} True when Nominatim answers the search.
- */
-function usesNominatim() {
-	const geoConfig = window.quickpostrConfig?.geoTagrGeocoding;
-	return ! ( geoConfig?.provider === 'google' && geoConfig?.proxyUrl );
-}
+import { usesNominatim } from '../hooks/geocode.js';
 
 /**
  * Location control for the composer meta bar.
