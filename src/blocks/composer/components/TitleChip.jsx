@@ -104,7 +104,14 @@ export default function TitleChip( {
 									),
 									label
 								)
-							: __( 'Add a post title (optional)', 'quickpostr' )
+							: sprintf(
+									/* translators: %s: the visible title, generated from the post. */
+									__(
+										'%s. Add a post title (optional)',
+										'quickpostr'
+									),
+									label
+								)
 					}
 				>
 					<svg

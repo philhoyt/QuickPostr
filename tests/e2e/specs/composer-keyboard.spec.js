@@ -41,7 +41,7 @@ test.describe( 'Composer: keyboard', () => {
 
 		const root = page.locator( '.quickpostr-composer-root' );
 		const editor = root.locator( '.qp-rich-editor__content' );
-		const bold = root.getByRole( 'button', { name: 'Bold' } );
+		const bold = root.getByRole( 'button', { name: 'Bold', exact: true } );
 
 		await editor.click();
 		await page.keyboard.type( 'make me bold' );
