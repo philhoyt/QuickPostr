@@ -6,8 +6,7 @@
  */
 
 import { __, sprintf } from '@wordpress/i18n';
-
-const config = window.quickpostrConfig ?? {};
+import { config } from './config.js';
 
 /**
  * Post meta key that marks a post as created by QuickPostr. PHP reads the same

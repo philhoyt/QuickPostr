@@ -19,8 +19,7 @@ import {
 	seedValues,
 	valueFor,
 } from './extensions/collect.js';
-
-const config = window.quickpostrConfig ?? {};
+import { config } from './config.js';
 
 /**
  * Front-end composer root.

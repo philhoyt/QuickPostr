@@ -5,8 +5,10 @@ import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { createPost, updatePost } from '../api.js';
 import { submissionFields } from '../submissionFields.js';
+import { config } from '../config.js';
 
-const config = window.quickpostrConfig ?? {};
+/** How long the "Posted!" flash stays up, in ms. */
+const FLASH_MS = 2500;
 
 /**
  * Props Composer.jsx hands every composer.
@@ -104,7 +106,7 @@ export default function useComposerSubmission( {
 			setSelectedTags( [] );
 			setSelectedCategories( defaultCategories() );
 			setFlash( true );
-			setTimeout( () => setFlash( false ), 2500 );
+			setTimeout( () => setFlash( false ), FLASH_MS );
 		} catch ( err ) {
 			setError(
 				err.message ??

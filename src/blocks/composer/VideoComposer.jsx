@@ -12,9 +12,7 @@ import { buildMuxVideoContent, buildVideoContent } from './videoContent.js';
 import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
 import useComposerSubmission from './hooks/useComposerSubmission.js';
-
-const config = window.quickpostrConfig ?? {};
-const MAX_BYTES = config.maxUploadSize ?? 10 * 1024 * 1024; // 10 MB fallback
+import { config, MAX_UPLOAD_BYTES } from './config.js';
 
 // VideoMuxr routes new uploads straight to Mux (no PHP upload-size limit) and
 // renders them via the videomuxr/video block. Active only for fresh files —
@@ -118,8 +116,8 @@ export default function VideoComposer( {
 		}
 
 		// Mux uploads go directly to Mux storage, bypassing the PHP upload limit.
-		if ( ! videoMuxr?.active && f.size > MAX_BYTES ) {
-			const mb = Math.round( MAX_BYTES / 1024 / 1024 );
+		if ( ! videoMuxr?.active && f.size > MAX_UPLOAD_BYTES ) {
+			const mb = Math.round( MAX_UPLOAD_BYTES / 1024 / 1024 );
 			setError(
 				sprintf(
 					/* translators: %d: maximum file size in MB */

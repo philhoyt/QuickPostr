@@ -6,8 +6,7 @@ import { generateTitle } from './useAutoTitle.js';
 import { escapeAttr, escapeText, selfClosingBlock } from './blockMarkup.js';
 import TagInput from './TagInput.jsx';
 import useComposerSubmission from './hooks/useComposerSubmission.js';
-
-const config = window.quickpostrConfig ?? {};
+import { config } from './config.js';
 
 /**
  * Serialize a Better Bookmarks link-card block.

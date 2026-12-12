@@ -17,12 +17,10 @@ import {
 	buildSinglePhotoContent,
 	resolveAlt,
 } from './photoContent.js';
-
-const config = window.quickpostrConfig ?? {};
-const MAX_BYTES = config.maxUploadSize ?? 10 * 1024 * 1024; // 10 MB fallback
+import { MAX_UPLOAD_BYTES } from './config.js';
 
 /**
- * Validate a file: must be image/*, under MAX_BYTES.
+ * Validate a file: must be image/*, under MAX_UPLOAD_BYTES.
  * Returns an error string or null.
  * @param {File} f
  * @return {string|null} Error message, or null when the file is valid.
@@ -31,8 +29,8 @@ function validateImageFile( f ) {
 	if ( ! f.type.startsWith( 'image/' ) ) {
 		return __( 'Please select image files only.', 'quickpostr' );
 	}
-	if ( f.size > MAX_BYTES ) {
-		const mb = Math.round( MAX_BYTES / 1024 / 1024 );
+	if ( f.size > MAX_UPLOAD_BYTES ) {
+		const mb = Math.round( MAX_UPLOAD_BYTES / 1024 / 1024 );
 		return sprintf(
 			/* translators: %d: maximum file size in MB */
 			__( 'File too large — maximum size is %d MB.', 'quickpostr' ),

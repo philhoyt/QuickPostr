@@ -16,8 +16,7 @@ import {
 } from './statusContent.js';
 import TagInput from './TagInput.jsx';
 import useComposerSubmission from './hooks/useComposerSubmission.js';
-
-const config = window.quickpostrConfig ?? {};
+import { config } from './config.js';
 
 /** Debounce delay (ms) for draft auto-save. */
 const DRAFT_SAVE_DELAY = 800;
