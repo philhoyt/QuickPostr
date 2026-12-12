@@ -162,7 +162,7 @@ export default function RichEditor( {
 		<div className="qp-rich-editor">
 			<div
 				className="qp-rich-editor__toolbar"
-				role="toolbar"
+				role="group"
 				aria-label={ __( 'Formatting', 'quickpostr' ) }
 			>
 				<ToolbarButton
