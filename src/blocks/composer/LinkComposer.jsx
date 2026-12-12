@@ -1,10 +1,11 @@
-import { useState, useCallback, useEffect } from '@wordpress/element';
+import { useState, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { createPost, fetchLinkPreview } from './api.js';
-import { toRestDate, titleDateString } from './postDate.js';
+import { fetchLinkPreview } from './api.js';
+import { titleDateString } from './postDate.js';
 import { generateTitle } from './useAutoTitle.js';
 import { escapeAttr, escapeText, selfClosingBlock } from './blockMarkup.js';
 import TagInput from './TagInput.jsx';
+import useComposerSubmission from './hooks/useComposerSubmission.js';
 
 const config = window.quickpostrConfig ?? {};
 
@@ -50,18 +51,16 @@ export default function LinkComposer( {
 	const [ preview, setPreview ] = useState( null );
 	const [ fetching, setFetching ] = useState( false );
 	const [ fetchError, setFetchError ] = useState( null );
-	const [ submitting, setSubmitting ] = useState( false );
-	const [ error, setError ] = useState( null );
-	const [ flash, setFlash ] = useState( false );
-	const [ selectedTags, setSelectedTags ] = useState( [] );
-	const [ selectedCategories, setSelectedCategories ] = useState(
-		config.settings?.defaultCategory
-			? [ config.settings.defaultCategory ]
-			: []
-	);
+	const { submit, submitting, error, flash, submitLabel, termProps } =
+		useComposerSubmission( {
+			onSuccess,
+			postDate,
+			title,
+			onTitleChange,
+			collectExtensions,
+		} );
 
 	const bbAvailable = config.betterBookmarks ?? false;
-	const defaultStatus = config.settings?.defaultStatus ?? 'publish';
 
 	const autoTitle = generateTitle(
 		'link',
@@ -115,90 +114,40 @@ export default function LinkComposer( {
 		setFetchError( null );
 	}
 
-	const handleSubmit = useCallback( async () => {
+	function handleSubmit() {
 		const trimmed = url.trim();
 		if ( ! trimmed || submitting ) {
 			return;
 		}
 
-		setSubmitting( true );
-		setError( null );
-
-		try {
-			const date = toRestDate( postDate );
-			let content;
-			if ( bbAvailable && preview ) {
-				content = serializeLinkCard( preview );
-			} else {
-				// A paragraph block, not raw HTML, so the post is block-native
-				// like the link-card path.
-				const label = escapeText( preview?.title || trimmed );
-				content =
-					'<!-- wp:paragraph -->\n' +
-					`<p><a href="${ escapeAttr(
-						trimmed
-					) }">${ label }</a></p>\n` +
-					'<!-- /wp:paragraph -->';
+		return submit(
+			() => {
+				let content;
+				if ( bbAvailable && preview ) {
+					content = serializeLinkCard( preview );
+				} else {
+					// A paragraph block, not raw HTML, so the post is block-native
+					// like the link-card path.
+					const label = escapeText( preview?.title || trimmed );
+					content =
+						'<!-- wp:paragraph -->\n' +
+						`<p><a href="${ escapeAttr(
+							trimmed
+						) }">${ label }</a></p>\n` +
+						'<!-- /wp:paragraph -->';
+				}
+				return { content, format: 'link' };
+			},
+			{
+				onReset: () => {
+					setUrl( '' );
+					setPreview( null );
+				},
 			}
-
-			const fields = {
-				content,
-				format: 'link',
-				tags: selectedTags,
-				categories: selectedCategories,
-			};
-
-			const baseFields = {
-				...fields,
-				title: title.trim(),
-				status: defaultStatus,
-				meta: { _quickpostr_post: '1' },
-				...( collectExtensions?.() ?? {} ),
-				...( date ? { date } : {} ),
-			};
-			const wpPost = await createPost( baseFields );
-
-			onSuccess?.( wpPost );
-
-			setUrl( '' );
-			setPreview( null );
-			onTitleChange?.( '' );
-			setSelectedTags( [] );
-			setSelectedCategories(
-				config.settings?.defaultCategory
-					? [ config.settings.defaultCategory ]
-					: []
-			);
-			setFlash( true );
-			setTimeout( () => setFlash( false ), 2500 );
-		} catch ( err ) {
-			setError(
-				err.message ??
-					__( 'Failed to publish. Please try again.', 'quickpostr' )
-			);
-		} finally {
-			setSubmitting( false );
-		}
-	}, [
-		url,
-		preview,
-		selectedTags,
-		selectedCategories,
-		submitting,
-		defaultStatus,
-		onSuccess,
-		collectExtensions,
-		bbAvailable,
-		postDate,
-		title,
-		onTitleChange,
-	] );
+		);
+	}
 
 	const canSubmit = url.trim() && ! submitting;
-	const submitLabel =
-		defaultStatus === 'draft'
-			? __( 'Save Draft', 'quickpostr' )
-			: __( 'Post', 'quickpostr' );
 
 	return (
 		<div className="qp-link-composer">
@@ -275,12 +224,7 @@ export default function LinkComposer( {
 			) }
 
 			<footer className="qp-composer__actions">
-				<TagInput
-					selectedTags={ selectedTags }
-					selectedCategories={ selectedCategories }
-					onTagsChange={ setSelectedTags }
-					onCategoriesChange={ setSelectedCategories }
-				/>
+				<TagInput { ...termProps } />
 				<button
 					className="qp-composer-submit"
 					type="button"

@@ -10,6 +10,12 @@ import { __, sprintf } from '@wordpress/i18n';
 const config = window.quickpostrConfig ?? {};
 
 /**
+ * Post meta key that marks a post as created by QuickPostr. PHP reads the same
+ * key; the two cannot share one constant.
+ */
+export const QUICKPOSTR_POST_META = '_quickpostr_post';
+
+/**
  * Absolute URL for a REST route.
  *
  * @param {string} path — relative to restUrl, e.g. '/wp/v2/posts'

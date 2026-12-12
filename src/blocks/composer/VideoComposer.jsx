@@ -1,17 +1,17 @@
 import { useState, useRef, useEffect, useId } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import {
-	createPost,
 	uploadMedia,
 	requestVideoMuxrUpload,
 	uploadToMux,
 	pollVideoMuxrStatus,
 	buildQuickpostrFields,
 } from './api.js';
-import { toRestDate, titleDateString } from './postDate.js';
+import { titleDateString } from './postDate.js';
 import { buildMuxVideoContent, buildVideoContent } from './videoContent.js';
 import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
+import useComposerSubmission from './hooks/useComposerSubmission.js';
 
 const config = window.quickpostrConfig ?? {};
 const MAX_BYTES = config.maxUploadSize ?? 10 * 1024 * 1024; // 10 MB fallback
@@ -49,15 +49,6 @@ export default function VideoComposer( {
 	const [ libraryMediaItem, setLibraryMediaItem ] = useState( null );
 	const [ caption, setCaption ] = useState( '' );
 	const [ dragging, setDragging ] = useState( false );
-	const [ selectedTags, setSelectedTags ] = useState( [] );
-	const [ selectedCategories, setSelectedCategories ] = useState(
-		config.settings?.defaultCategory
-			? [ config.settings.defaultCategory ]
-			: []
-	);
-	const [ submitting, setSubmitting ] = useState( false );
-	const [ error, setError ] = useState( null );
-	const [ flash, setFlash ] = useState( false );
 	// 'idle' | 'uploading' | 'processing' — only used on the VideoMuxr path.
 	const [ phase, setPhase ] = useState( 'idle' );
 	const [ uploadProgress, setUploadProgress ] = useState( 0 );
@@ -68,7 +59,21 @@ export default function VideoComposer( {
 	// moves to the browse button once the dropzone is back.
 	const focusBrowseRef = useRef( false );
 	const progressLabelId = useId();
-	const defaultStatus = config.settings?.defaultStatus ?? 'publish';
+	const {
+		submit,
+		submitting,
+		error,
+		setError,
+		flash,
+		submitLabel,
+		termProps,
+	} = useComposerSubmission( {
+		onSuccess,
+		postDate,
+		title,
+		onTitleChange,
+		collectExtensions,
+	} );
 
 	const hasMedia = !! ( file || preview || libraryMediaItem );
 
@@ -201,7 +206,7 @@ export default function VideoComposer( {
 		}
 	}
 
-	async function handleSubmit() {
+	function handleSubmit() {
 		if ( ! file && ! libraryMediaItem ) {
 			return;
 		}
@@ -209,42 +214,34 @@ export default function VideoComposer( {
 			return;
 		}
 
-		setSubmitting( true );
-		setError( null );
+		return submit(
+			async () => {
+				const useMux = videoMuxr?.active && !! file;
 
-		try {
-			const useMux = videoMuxr?.active && !! file;
-			let baseFields;
-			let muxIds = null;
+				if ( useMux ) {
+					setPhase( 'uploading' );
+					setUploadProgress( 0 );
 
-			if ( useMux ) {
-				setPhase( 'uploading' );
-				setUploadProgress( 0 );
+					const { upload_id: uploadId, upload_url: uploadUrl } =
+						await requestVideoMuxrUpload();
+					await uploadToMux( uploadUrl, file, setUploadProgress );
 
-				const { upload_id: uploadId, upload_url: uploadUrl } =
-					await requestVideoMuxrUpload();
-				await uploadToMux( uploadUrl, file, setUploadProgress );
+					setPhase( 'processing' );
+					const { playbackId, assetId, aspectRatio } =
+						await pollVideoMuxrStatus( uploadId );
 
-				setPhase( 'processing' );
-				const { playbackId, assetId, aspectRatio } =
-					await pollVideoMuxrStatus( uploadId );
+					return {
+						content: buildMuxVideoContent(
+							playbackId,
+							assetId,
+							aspectRatio,
+							caption
+						),
+						format: 'video',
+						...buildQuickpostrFields( { playbackId, assetId } ),
+					};
+				}
 
-				baseFields = {
-					title: title.trim(),
-					content: buildMuxVideoContent(
-						playbackId,
-						assetId,
-						aspectRatio,
-						caption
-					),
-					status: defaultStatus,
-					format: 'video',
-					tags: selectedTags,
-					categories: selectedCategories,
-					meta: { _quickpostr_post: '1' },
-				};
-				muxIds = { playbackId, assetId };
-			} else {
 				let mediaId, mediaUrl;
 
 				if ( libraryMediaItem ) {
@@ -256,57 +253,31 @@ export default function VideoComposer( {
 					mediaUrl = media.source_url;
 				}
 
-				baseFields = {
-					title: title.trim(),
+				return {
 					content: buildVideoContent( mediaId, mediaUrl, caption ),
-					status: defaultStatus,
 					format: 'video',
 					featured_media: mediaId,
-					tags: selectedTags,
-					categories: selectedCategories,
-					meta: { _quickpostr_post: '1' },
 				};
+			},
+			{
+				onReset: () => {
+					if ( preview ) {
+						URL.revokeObjectURL( preview );
+					}
+					setFile( null );
+					setPreview( null );
+					setLibraryMediaItem( null );
+					if ( fileInputRef.current ) {
+						fileInputRef.current.value = '';
+					}
+					setCaption( '' );
+				},
+				onSettled: () => {
+					setPhase( 'idle' );
+					setUploadProgress( 0 );
+				},
 			}
-
-			const date = toRestDate( postDate );
-			const wpPost = await createPost( {
-				...baseFields,
-				...buildQuickpostrFields( muxIds ),
-				...( collectExtensions?.() ?? {} ),
-				...( date ? { date } : {} ),
-			} );
-
-			onSuccess?.( wpPost );
-
-			if ( preview ) {
-				URL.revokeObjectURL( preview );
-			}
-			setFile( null );
-			setPreview( null );
-			setLibraryMediaItem( null );
-			if ( fileInputRef.current ) {
-				fileInputRef.current.value = '';
-			}
-			setCaption( '' );
-			onTitleChange?.( '' );
-			setSelectedTags( [] );
-			setSelectedCategories(
-				config.settings?.defaultCategory
-					? [ config.settings.defaultCategory ]
-					: []
-			);
-			setFlash( true );
-			setTimeout( () => setFlash( false ), 2500 );
-		} catch ( err ) {
-			setError(
-				err.message ??
-					__( 'Failed to publish. Please try again.', 'quickpostr' )
-			);
-		} finally {
-			setSubmitting( false );
-			setPhase( 'idle' );
-			setUploadProgress( 0 );
-		}
+		);
 	}
 
 	function submitButtonLabel() {
@@ -319,9 +290,7 @@ export default function VideoComposer( {
 		if ( submitting ) {
 			return __( 'Publishing…', 'quickpostr' );
 		}
-		return defaultStatus === 'draft'
-			? __( 'Save Draft', 'quickpostr' )
-			: __( 'Post', 'quickpostr' );
+		return submitLabel;
 	}
 
 	// Mouse convenience only: the wrapper is not focusable, so the keyboard path
@@ -502,12 +471,7 @@ export default function VideoComposer( {
 
 			<footer className="qp-composer__actions">
 				{ ( file || libraryMediaItem ) && (
-					<TagInput
-						selectedTags={ selectedTags }
-						selectedCategories={ selectedCategories }
-						onTagsChange={ setSelectedTags }
-						onCategoriesChange={ setSelectedCategories }
-					/>
+					<TagInput { ...termProps } />
 				) }
 				<button
 					className="qp-composer-submit"

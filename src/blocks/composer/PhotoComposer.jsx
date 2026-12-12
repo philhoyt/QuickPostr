@@ -6,11 +6,12 @@ import {
 	useMemo,
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { createPost, uploadMedia } from './api.js';
-import { toRestDate, titleDateString } from './postDate.js';
+import { uploadMedia } from './api.js';
+import { titleDateString } from './postDate.js';
 import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
 import useBlobUrlCleanup from './hooks/useBlobUrlCleanup.js';
+import useComposerSubmission from './hooks/useComposerSubmission.js';
 import {
 	buildGalleryContent,
 	buildSinglePhotoContent,
@@ -81,15 +82,21 @@ export default function PhotoComposer( {
 	const [ caption, setCaption ] = useState( '' );
 	const [ dragging, setDragging ] = useState( false );
 	const [ dragOverIndex, setDragOverIndex ] = useState( null );
-	const [ selectedTags, setSelectedTags ] = useState( [] );
-	const [ selectedCategories, setSelectedCategories ] = useState(
-		config.settings?.defaultCategory
-			? [ config.settings.defaultCategory ]
-			: []
-	);
-	const [ submitting, setSubmitting ] = useState( false );
-	const [ error, setError ] = useState( null );
-	const [ flash, setFlash ] = useState( false );
+	const {
+		submit,
+		submitting,
+		error,
+		setError,
+		flash,
+		submitLabel,
+		termProps,
+	} = useComposerSubmission( {
+		onSuccess,
+		postDate,
+		title,
+		onTitleChange,
+		collectExtensions,
+	} );
 
 	const fileInputRef = useRef( null );
 	const dragIndexRef = useRef( null );
@@ -102,7 +109,6 @@ export default function PhotoComposer( {
 	// focus unmounts in both cases.
 	const pendingFocus = useRef( null );
 	const altIdBase = useId();
-	const defaultStatus = config.settings?.defaultStatus ?? 'publish';
 
 	const autoTitle = generateTitle(
 		photos.length >= 2 ? 'gallery' : 'photo',
@@ -278,60 +284,45 @@ export default function PhotoComposer( {
 		} );
 	}
 
-	async function handleSubmit() {
+	function handleSubmit() {
 		if ( photos.length === 0 || submitting ) {
 			return;
 		}
 
-		const date = toRestDate( postDate );
-		setSubmitting( true );
-		setError( null );
+		return submit(
+			async () => {
+				const isGallery = photos.length >= 2;
+				const isFromFiles =
+					photos.length > 0 && photos[ 0 ].file !== null;
 
-		try {
-			let wpPost;
-			const isGallery = photos.length >= 2;
-			const isFromFiles = photos.length > 0 && photos[ 0 ].file !== null;
-
-			if ( isGallery ) {
-				const mediaItems = isFromFiles
-					? (
-							await Promise.all(
-								photos.map( ( p ) =>
-									uploadMedia(
-										p.file,
-										resolveAlt( p.alt, caption )
+				if ( isGallery ) {
+					const mediaItems = isFromFiles
+						? (
+								await Promise.all(
+									photos.map( ( p ) =>
+										uploadMedia(
+											p.file,
+											resolveAlt( p.alt, caption )
+										)
 									)
 								)
-							)
-						).map( ( m, i ) => ( {
-							id: m.id,
-							source_url: m.source_url,
-							alt: photos[ i ].alt,
-						} ) )
-					: photos.map( ( p ) => ( {
-							id: p.mediaId,
-							source_url: p.sourceUrl,
-							alt: p.alt,
-						} ) );
+							).map( ( m, i ) => ( {
+								id: m.id,
+								source_url: m.source_url,
+								alt: photos[ i ].alt,
+							} ) )
+						: photos.map( ( p ) => ( {
+								id: p.mediaId,
+								source_url: p.sourceUrl,
+								alt: p.alt,
+							} ) );
 
-				const baseFields = {
-					title: title.trim(),
-					content: buildGalleryContent( mediaItems, caption ),
-					status: defaultStatus,
-					format: 'gallery',
-					tags: selectedTags,
-					categories: selectedCategories,
-					meta: { _quickpostr_post: '1' },
-					...( collectExtensions?.() ?? {} ),
-					...( date ? { date } : {} ),
-				};
-				wpPost = await createPost( baseFields );
+					return {
+						content: buildGalleryContent( mediaItems, caption ),
+						format: 'gallery',
+					};
+				}
 
-				onSuccess?.(
-					wpPost,
-					mediaItems[ 0 ]?.source_url ?? photos[ 0 ]?.preview ?? ''
-				);
-			} else {
 				let mediaId, mediaUrl;
 
 				if ( isFromFiles ) {
@@ -346,49 +337,26 @@ export default function PhotoComposer( {
 					mediaUrl = photos[ 0 ].sourceUrl;
 				}
 
-				const baseFields = {
-					title: title.trim(),
+				return {
 					content: buildSinglePhotoContent(
 						mediaId,
 						mediaUrl,
 						caption,
 						photos[ 0 ].alt
 					),
-					status: defaultStatus,
 					format: 'image',
-					tags: selectedTags,
-					categories: selectedCategories,
-					meta: { _quickpostr_post: '1' },
-					...( collectExtensions?.() ?? {} ),
-					...( date ? { date } : {} ),
 				};
-				wpPost = await createPost( baseFields );
-
-				onSuccess?.( wpPost, mediaUrl );
+			},
+			{
+				onReset: () => {
+					setPhotos( [] ); // useBlobUrlCleanup revokes the blob URLs
+					if ( fileInputRef.current ) {
+						fileInputRef.current.value = '';
+					}
+					setCaption( '' );
+				},
 			}
-
-			setPhotos( [] ); // useBlobUrlCleanup revokes the blob URLs
-			if ( fileInputRef.current ) {
-				fileInputRef.current.value = '';
-			}
-			setCaption( '' );
-			onTitleChange?.( '' );
-			setSelectedTags( [] );
-			setSelectedCategories(
-				config.settings?.defaultCategory
-					? [ config.settings.defaultCategory ]
-					: []
-			);
-			setFlash( true );
-			setTimeout( () => setFlash( false ), 2500 );
-		} catch ( err ) {
-			setError(
-				err.message ??
-					__( 'Failed to publish. Please try again.', 'quickpostr' )
-			);
-		} finally {
-			setSubmitting( false );
-		}
+		);
 	}
 
 	// Mouse convenience only: the wrapper is not focusable, so the keyboard path
@@ -650,28 +618,16 @@ export default function PhotoComposer( {
 			) }
 
 			<footer className="qp-composer__actions">
-				{ photos.length > 0 && (
-					<TagInput
-						selectedTags={ selectedTags }
-						selectedCategories={ selectedCategories }
-						onTagsChange={ setSelectedTags }
-						onCategoriesChange={ setSelectedCategories }
-					/>
-				) }
+				{ photos.length > 0 && <TagInput { ...termProps } /> }
 				<button
 					className="qp-composer-submit"
 					onClick={ handleSubmit }
 					disabled={ photos.length === 0 || submitting }
 					type="button"
 				>
-					{ ( () => {
-						if ( submitting ) {
-							return __( 'Publishing…', 'quickpostr' );
-						}
-						return defaultStatus === 'draft'
-							? __( 'Save Draft', 'quickpostr' )
-							: __( 'Post', 'quickpostr' );
-					} )() }
+					{ submitting
+						? __( 'Publishing…', 'quickpostr' )
+						: submitLabel }
 				</button>
 			</footer>
 

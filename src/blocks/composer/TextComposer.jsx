@@ -1,14 +1,21 @@
-import { useState, useRef, useCallback, useEffect } from '@wordpress/element';
+import { useState, useRef, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { create, toHTMLString } from '@wordpress/rich-text';
 import { generateTitle } from './useAutoTitle.js';
-import { createPost, updatePost, getDraft, discardDraft } from './api.js';
-import { toRestDate, titleDateString } from './postDate.js';
+import {
+	createPost,
+	updatePost,
+	getDraft,
+	discardDraft,
+	QUICKPOSTR_POST_META,
+} from './api.js';
+import { titleDateString } from './postDate.js';
 import {
 	buildStatusContent,
 	statusContentToEditorHtml,
 } from './statusContent.js';
 import TagInput from './TagInput.jsx';
+import useComposerSubmission from './hooks/useComposerSubmission.js';
 
 const config = window.quickpostrConfig ?? {};
 
@@ -231,22 +238,21 @@ export default function TextComposer( {
 	const draftTimer = useRef( null );
 
 	const [ html, setHtml ] = useState( '' );
-	const [ selectedTags, setSelectedTags ] = useState( [] );
-	const [ selectedCategories, setSelectedCategories ] = useState(
-		config.settings?.defaultCategory
-			? [ config.settings.defaultCategory ]
-			: []
-	);
-	const [ submitting, setSubmitting ] = useState( false );
-	const [ error, setError ] = useState( null );
-	const [ flash, setFlash ] = useState( false );
 	const [ draftId, setDraftId ] = useState( null );
 	const [ draftBanner, setDraftBanner ] = useState( false );
 	const [ draftPost, setDraftPost ] = useState( null );
 
+	const { submit, submitting, error, flash, submitLabel, termProps } =
+		useComposerSubmission( {
+			onSuccess,
+			postDate,
+			title,
+			onTitleChange,
+			collectExtensions,
+		} );
+
 	const placeholder =
 		config.blockAttrs?.placeholderText ?? "What's on your mind?";
-	const defaultStatus = config.settings?.defaultStatus ?? 'publish';
 
 	// Plain-text content for title preview and character count.
 	const plainText = editorRef.current?.innerText?.trim() ?? '';
@@ -295,7 +301,7 @@ export default function TextComposer( {
 						content,
 						status: 'draft',
 						format: 'status',
-						meta: { _quickpostr_post: '1' },
+						meta: { [ QUICKPOSTR_POST_META ]: '1' },
 					} );
 					setDraftId( newDraft.id );
 				}
@@ -333,7 +339,7 @@ export default function TextComposer( {
 		setDraftPost( null );
 	}
 
-	const handleSubmit = useCallback( async () => {
+	function handleSubmit() {
 		const plain = editorRef.current?.innerText?.trim() ?? '';
 		if ( ! plain || submitting ) {
 			return;
@@ -347,78 +353,18 @@ export default function TextComposer( {
 			html || editorRef.current?.innerHTML || ''
 		);
 
-		setSubmitting( true );
-		setError( null );
-
-		try {
-			let wpPost;
-			const date = toRestDate( postDate );
-
-			if ( draftId ) {
-				const draftFields = {
-					title: title.trim(),
-					content,
-					status: defaultStatus,
-					format: 'status',
-					tags: selectedTags,
-					categories: selectedCategories,
-					...( collectExtensions?.() ?? {} ),
-					...( date ? { date } : {} ),
-				};
-				wpPost = await updatePost( draftId, draftFields );
-			} else {
-				const postFields = {
-					title: title.trim(),
-					content,
-					status: defaultStatus,
-					format: 'status',
-					tags: selectedTags,
-					categories: selectedCategories,
-					meta: { _quickpostr_post: '1' },
-					...( collectExtensions?.() ?? {} ),
-					...( date ? { date } : {} ),
-				};
-				wpPost = await createPost( postFields );
-			}
-
-			onSuccess?.( wpPost );
-
-			clearTimeout( draftTimer.current );
-			if ( editorRef.current ) {
-				editorRef.current.innerHTML = '';
-			}
-			setHtml( '' );
-			setDraftId( null );
-			onTitleChange?.( '' );
-			setSelectedTags( [] );
-			setSelectedCategories(
-				config.settings?.defaultCategory
-					? [ config.settings.defaultCategory ]
-					: []
-			);
-			setFlash( true );
-			setTimeout( () => setFlash( false ), 2500 );
-		} catch ( err ) {
-			setError(
-				err.message ??
-					__( 'Failed to publish. Please try again.', 'quickpostr' )
-			);
-		} finally {
-			setSubmitting( false );
-		}
-	}, [
-		html,
-		selectedTags,
-		selectedCategories,
-		submitting,
-		defaultStatus,
-		onSuccess,
-		collectExtensions,
-		draftId,
-		postDate,
-		title,
-		onTitleChange,
-	] );
+		return submit( () => ( { content, format: 'status' } ), {
+			draftId,
+			onReset: () => {
+				clearTimeout( draftTimer.current );
+				if ( editorRef.current ) {
+					editorRef.current.innerHTML = '';
+				}
+				setHtml( '' );
+				setDraftId( null );
+			},
+		} );
+	}
 
 	function handleKeyDown( e ) {
 		if ( ( e.ctrlKey || e.metaKey ) && e.key === 'Enter' ) {
@@ -428,10 +374,6 @@ export default function TextComposer( {
 
 	const hasContent =
 		( editorRef.current?.innerText?.trim() ?? '' ).length > 0;
-	const submitLabel =
-		defaultStatus === 'draft'
-			? __( 'Save Draft', 'quickpostr' )
-			: __( 'Post', 'quickpostr' );
 
 	return (
 		// eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -474,12 +416,7 @@ export default function TextComposer( {
 			) }
 
 			<footer className="qp-composer__actions">
-				<TagInput
-					selectedTags={ selectedTags }
-					selectedCategories={ selectedCategories }
-					onTagsChange={ setSelectedTags }
-					onCategoriesChange={ setSelectedCategories }
-				/>
+				<TagInput { ...termProps } />
 				{ /* Grouped so the count never wraps away from the button. */ }
 				<div className="qp-composer__actions-end">
 					<span className="qp-text-composer__char-count">
