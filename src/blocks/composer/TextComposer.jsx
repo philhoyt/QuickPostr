@@ -153,7 +153,8 @@ export default function TextComposer( {
 					<button
 						className="qp-composer-submit"
 						onClick={ handleSubmit }
-						disabled={ ! hasContent || submitting }
+						disabled={ ! hasContent }
+						aria-disabled={ submitting }
 						aria-label={
 							submitting
 								? __( 'Publishing…', 'quickpostr' )

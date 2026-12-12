@@ -183,6 +183,9 @@ export default function GeoChip( {
 	}
 
 	async function handleDetect() {
+		if ( detecting ) {
+			return;
+		}
 		setError( '' );
 		try {
 			commit( await detect() );
@@ -258,7 +261,7 @@ export default function GeoChip( {
 				type="button"
 				className="qp-chip__panel-action qp-geo-chip__detect"
 				onClick={ handleDetect }
-				disabled={ detecting }
+				aria-disabled={ detecting }
 			>
 				{ detecting
 					? __( 'Detecting…', 'quickpostr' )

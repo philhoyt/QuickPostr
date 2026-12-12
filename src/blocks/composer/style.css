@@ -235,11 +235,12 @@
 	transition: background var(--qp-transition);
 }
 
-.wp-block-quickpostr-composer .qp-composer-submit:hover:not(:disabled) {
+.wp-block-quickpostr-composer .qp-composer-submit:hover:not(:disabled, [aria-disabled="true"]) {
 	background: var(--qp-accent-hover);
 }
 
-.wp-block-quickpostr-composer .qp-composer-submit:disabled {
+.wp-block-quickpostr-composer .qp-composer-submit:disabled,
+.wp-block-quickpostr-composer .qp-composer-submit[aria-disabled="true"] {
 	opacity: 0.5;
 	cursor: not-allowed;
 }
@@ -1308,12 +1309,13 @@
 	cursor: pointer;
 }
 
-.wp-block-quickpostr-composer .qp-chip__panel-action:hover:not(:disabled) {
+.wp-block-quickpostr-composer .qp-chip__panel-action:hover:not(:disabled, [aria-disabled="true"]) {
 	color: var(--qp-text);
 	border-color: var(--qp-accent);
 }
 
-.wp-block-quickpostr-composer .qp-chip__panel-action:disabled {
+.wp-block-quickpostr-composer .qp-chip__panel-action:disabled,
+.wp-block-quickpostr-composer .qp-chip__panel-action[aria-disabled="true"] {
 	opacity: 0.6;
 	cursor: not-allowed;
 }

@@ -155,7 +155,7 @@ import { speak } from '@wordpress/a11y';
 			deleteBtn.hidden = false;
 			confirmPanel.hidden = true;
 			if ( confirmYes ) {
-				confirmYes.disabled = false;
+				confirmYes.removeAttribute( 'aria-disabled' );
 				confirmYes.textContent = __( 'Yes, delete', 'quickpostr' );
 			}
 			// The confirm buttons just vanished; hand focus back to Delete
@@ -193,7 +193,12 @@ import { speak } from '@wordpress/a11y';
 			} );
 
 			confirmYes.addEventListener( 'click', function () {
-				confirmYes.disabled = true;
+				// aria-disabled, not disabled: disabling the focused button
+				// would drop keyboard focus to the page.
+				if ( confirmYes.getAttribute( 'aria-disabled' ) === 'true' ) {
+					return;
+				}
+				confirmYes.setAttribute( 'aria-disabled', 'true' );
 				confirmYes.textContent = __( 'Deleting…', 'quickpostr' );
 
 				const url =

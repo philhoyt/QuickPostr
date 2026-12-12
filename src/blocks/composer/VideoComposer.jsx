@@ -314,7 +314,8 @@ export default function VideoComposer( {
 				<button
 					className="qp-composer-submit"
 					onClick={ handleSubmit }
-					disabled={ ( ! file && ! libraryMediaItem ) || submitting }
+					disabled={ ! file && ! libraryMediaItem }
+					aria-disabled={ submitting }
 					type="button"
 				>
 					{ submitButtonLabel() }

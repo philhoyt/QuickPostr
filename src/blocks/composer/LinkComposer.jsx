@@ -121,8 +121,6 @@ export default function LinkComposer( {
 		);
 	}
 
-	const canSubmit = url.trim() && ! submitting;
-
 	return (
 		<div className="qp-link-composer">
 			<div className="qp-link-composer__url-row">
@@ -178,7 +176,8 @@ export default function LinkComposer( {
 					className="qp-composer-submit"
 					type="button"
 					onClick={ handleSubmit }
-					disabled={ ! canSubmit }
+					disabled={ ! url.trim() }
+					aria-disabled={ submitting }
 				>
 					{ submitting ? __( 'Saving…', 'quickpostr' ) : submitLabel }
 				</button>

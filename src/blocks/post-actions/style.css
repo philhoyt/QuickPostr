@@ -119,11 +119,12 @@
 	font-weight: 600;
 }
 
-.qp-post-actions__confirm-yes:hover {
+.qp-post-actions__confirm-yes:hover:not([aria-disabled="true"]) {
 	background: rgba( 220, 38, 38, 0.08 );
 }
 
-.qp-post-actions__confirm-yes:disabled {
+.qp-post-actions__confirm-yes:disabled,
+.qp-post-actions__confirm-yes[aria-disabled="true"] {
 	opacity: 0.5;
 	cursor: not-allowed;
 }

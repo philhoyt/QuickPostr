@@ -425,7 +425,8 @@ export default function PhotoComposer( {
 				<button
 					className="qp-composer-submit"
 					onClick={ handleSubmit }
-					disabled={ photos.length === 0 || submitting }
+					disabled={ photos.length === 0 }
+					aria-disabled={ submitting }
 					type="button"
 				>
 					{ submitting
