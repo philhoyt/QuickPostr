@@ -17,6 +17,19 @@ import { __ } from '@wordpress/i18n';
 
 	const MODAL_ID = 'qp-like-modal';
 
+	// localStorage key prefix marking a post an anonymous visitor has liked.
+	const STORAGE_PREFIX = 'qp_liked_';
+
+	/**
+	 * REST URL that toggles (or, anonymously, adds) a like on a post.
+	 *
+	 * @param {string} postId Post ID.
+	 * @return {string} The like endpoint URL.
+	 */
+	function likeUrl( postId ) {
+		return config.restUrl + 'quickpostr/v1/posts/' + postId + '/like';
+	}
+
 	const HEART_SVG =
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="qp-like-post__icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
 
@@ -153,7 +166,7 @@ import { __ } from '@wordpress/i18n';
 			body.email = email;
 		}
 
-		fetch( config.restUrl + 'quickpostr/v1/posts/' + postId + '/like', {
+		fetch( likeUrl( postId ), {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify( body ),
@@ -170,7 +183,7 @@ import { __ } from '@wordpress/i18n';
 			} )
 			.then( function ( data ) {
 				try {
-					localStorage.setItem( 'qp_liked_' + postId, 'true' );
+					localStorage.setItem( STORAGE_PREFIX + postId, 'true' );
 				} catch ( e ) {
 					// localStorage unavailable — state won't persist across page loads.
 				}
@@ -242,7 +255,9 @@ import { __ } from '@wordpress/i18n';
 		// For anonymous users, restore liked state from localStorage.
 		if ( ! loggedIn ) {
 			try {
-				if ( localStorage.getItem( 'qp_liked_' + postId ) === 'true' ) {
+				if (
+					localStorage.getItem( STORAGE_PREFIX + postId ) === 'true'
+				) {
 					liked = true;
 					setLikedState( button, true );
 				}
@@ -274,7 +289,7 @@ import { __ } from '@wordpress/i18n';
 			setLikedState( button, liked );
 			countEl.textContent = count;
 
-			fetch( config.restUrl + 'quickpostr/v1/posts/' + postId + '/like', {
+			fetch( likeUrl( postId ), {
 				method: 'POST',
 				headers: {
 					'X-WP-Nonce': config.nonce,
