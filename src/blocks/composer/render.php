@@ -89,8 +89,12 @@ $qp_extensions = new QuickPostr_Extensions();
 $qp_extensions->enqueue_assets();
 $qp_config['extensions'] = $qp_extensions->config_for_js();
 
-// Enqueue the WP media modal so PhotoComposer can open the library picker.
-wp_enqueue_media();
+// The media modal backs the photo and video library pickers. Every composer
+// can switch to those modes without a reload, so it loads whenever the user
+// can use it; MediaDropzone hides the library button when wp.media is absent.
+if ( current_user_can( 'upload_files' ) ) {
+	wp_enqueue_media();
+}
 
 wp_add_inline_script(
 	'quickpostr-composer-view',
