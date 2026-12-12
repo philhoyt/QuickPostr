@@ -894,11 +894,39 @@ class QuickPostr_Rest {
 	 * point is that the plugin no longer retains an address it would otherwise
 	 * have to export and erase on request.
 	 *
+	 * The address is reduced to like_ip_subject() first, so every address in
+	 * one IPv6 /64 hashes the same.
+	 *
 	 * @param string $ip Raw IP address.
 	 * @return string
 	 */
 	private function hash_ip( string $ip ): string {
-		return wp_hash( 'quickpostr_like_ip|' . $ip );
+		return wp_hash( 'quickpostr_like_ip|' . self::like_ip_subject( $ip ) );
+	}
+
+	/**
+	 * Reduce an address to the block one client controls.
+	 *
+	 * IPv4 stays exact. An IPv6 client is normally given a whole /64 and can
+	 * use a new address inside it for every request, so keying the dedupe and
+	 * the rate limit on the full address let one client reset both at will.
+	 * IPv4-mapped IPv6 addresses are treated as the IPv4 address they carry.
+	 *
+	 * @param string $ip Raw IP address.
+	 * @return string The IPv4 address, the IPv6 /64 prefix in CIDR form, or the input unchanged when it is not an IP.
+	 */
+	public static function like_ip_subject( string $ip ): string {
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+			return $ip;
+		}
+
+		$packed = (string) inet_pton( $ip );
+
+		if ( str_repeat( "\0", 10 ) . "\xff\xff" === substr( $packed, 0, 12 ) ) {
+			return (string) inet_ntop( substr( $packed, 12 ) );
+		}
+
+		return inet_ntop( substr( $packed, 0, 8 ) . str_repeat( "\0", 8 ) ) . '/64';
 	}
 
 	/**

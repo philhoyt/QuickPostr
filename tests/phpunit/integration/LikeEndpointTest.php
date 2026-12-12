@@ -105,6 +105,40 @@ final class LikeEndpointTest extends QuickPostrTestCase {
 		$this->assertSame( 2, $response->get_data()['count'] );
 	}
 
+	/**
+	 * SEC-01 (2026-12-11 audit): rotating addresses inside one IPv6 /64 must
+	 * not reset the per-post dedupe.
+	 */
+	public function test_rotating_inside_an_ipv6_64_cannot_inflate_the_count(): void {
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:1:2::1';
+		$this->like( array( 'name' => 'One' ) );
+
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:1:2::2';
+		$response               = $this->like( array( 'name' => 'Two' ) );
+
+		$this->assertSame( 1, $response->get_data()['count'] );
+
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:1:3::1';
+		$response               = $this->like( array( 'name' => 'Three' ) );
+
+		$this->assertSame( 2, $response->get_data()['count'], 'A different /64 is a different client.' );
+	}
+
+	/**
+	 * SEC-01 (2026-12-11 audit): the rate limit is keyed on the /64 too.
+	 */
+	public function test_ipv6_rate_limit_covers_the_whole_64(): void {
+		add_filter( 'quickpostr_like_rate_limit', static fn() => 1 );
+
+		$posts = self::factory()->post->create_many( 2, array( 'post_status' => 'publish' ) );
+
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:1:2::1';
+		$this->assertSame( 200, $this->like( array( 'name' => 'Bot' ), $posts[0] )->get_status() );
+
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:1:2::99';
+		$this->assertSame( 429, $this->like( array( 'name' => 'Bot' ), $posts[1] )->get_status() );
+	}
+
 	public function test_the_raw_ip_is_never_stored(): void {
 		$this->like( array( 'name' => 'Ada' ) );
 
