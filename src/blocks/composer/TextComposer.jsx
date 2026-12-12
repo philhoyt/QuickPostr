@@ -131,6 +131,7 @@ export default function TextComposer( {
 			) }
 
 			<RichEditor
+				value={ html }
 				placeholder={ placeholder }
 				disabled={ submitting }
 				editorRef={ editorRef }

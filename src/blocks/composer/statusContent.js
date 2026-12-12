@@ -185,3 +185,21 @@ export function statusContentToEditorHtml( content ) {
 
 	return paragraphs.map( ( p ) => p.innerHTML ).join( '<br><br>' );
 }
+
+/**
+ * Whether editor HTML has no visible text, so the placeholder should show.
+ *
+ * Markup alone (`<br>`, an empty `<b></b>`) and whitespace, `&nbsp;` included,
+ * count as blank: that is what a contenteditable leaves behind once the user
+ * deletes everything.
+ *
+ * @param {string} html Editor HTML.
+ * @return {boolean} True when the HTML holds no visible text.
+ */
+export function isBlankEditorHtml( html ) {
+	const raw = String( html ?? '' );
+	if ( raw.trim() === '' ) {
+		return true;
+	}
+	return parseBody( raw ).textContent.trim() === '';
+}
