@@ -3,23 +3,11 @@ import { __ } from '@wordpress/i18n';
 import { fetchLinkPreview } from './api.js';
 import { titleDateString } from './postDate.js';
 import { generateTitle } from './useAutoTitle.js';
-import { escapeAttr, escapeText, selfClosingBlock } from './blockMarkup.js';
+import { buildLinkContent } from './linkContent.js';
+import LinkPreviewCard from './LinkPreviewCard.jsx';
 import TagInput from './TagInput.jsx';
 import useComposerSubmission from './hooks/useComposerSubmission.js';
 import { config } from './config.js';
-
-/**
- * Serialize a Better Bookmarks link-card block.
- * Produces a self-closing dynamic block comment that render.php handles. The
- * attributes carry a third-party page's Open Graph text, so they go through
- * the comment-safe serializer.
- *
- * @param {Object} attrs — {url, title, description, image, domain}
- * @return {string} Serialized block comment string.
- */
-export function serializeLinkCard( attrs ) {
-	return selfClosingBlock( 'better-bookmarks/link-card', attrs );
-}
 
 /**
  * Link / bookmark composer.
@@ -120,23 +108,10 @@ export default function LinkComposer( {
 		}
 
 		return submit(
-			() => {
-				let content;
-				if ( bbAvailable && preview ) {
-					content = serializeLinkCard( preview );
-				} else {
-					// A paragraph block, not raw HTML, so the post is block-native
-					// like the link-card path.
-					const label = escapeText( preview?.title || trimmed );
-					content =
-						'<!-- wp:paragraph -->\n' +
-						`<p><a href="${ escapeAttr(
-							trimmed
-						) }">${ label }</a></p>\n` +
-						'<!-- /wp:paragraph -->';
-				}
-				return { content, format: 'link' };
-			},
+			() => ( {
+				content: buildLinkContent( trimmed, preview, bbAvailable ),
+				format: 'link',
+			} ),
 			{
 				onReset: () => {
 					setUrl( '' );
@@ -189,32 +164,7 @@ export default function LinkComposer( {
 				</p>
 			) }
 
-			{ preview && (
-				<div className="qp-link-composer__preview">
-					{ preview.image && (
-						<div className="qp-link-composer__preview-image">
-							<img src={ preview.image } alt="" loading="lazy" />
-						</div>
-					) }
-					<div className="qp-link-composer__preview-body">
-						{ preview.domain && (
-							<span className="qp-link-composer__preview-domain">
-								{ preview.domain }
-							</span>
-						) }
-						{ preview.title && (
-							<strong className="qp-link-composer__preview-title">
-								{ preview.title }
-							</strong>
-						) }
-						{ preview.description && (
-							<p className="qp-link-composer__preview-description">
-								{ preview.description }
-							</p>
-						) }
-					</div>
-				</div>
-			) }
+			{ preview && <LinkPreviewCard preview={ preview } /> }
 
 			{ error && (
 				<p className="qp-composer-error" role="alert">
