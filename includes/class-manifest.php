@@ -457,12 +457,17 @@ class QuickPostr_Manifest {
 	 * a backlog cannot outgrow the sweep (the rate limit alone allows far more
 	 * than 50 shares a day) while a single run stays bounded.
 	 *
-	 * @param int $ttl Optional. Seconds an unclaimed upload may live. Defaults
-	 *                 to the filtered TTL; uninstall passes 0 to sweep all.
+	 * @param int $ttl         Optional. Seconds an unclaimed upload may live.
+	 *                         Defaults to the filtered TTL; uninstall passes 0
+	 *                         to sweep all.
+	 * @param int $time_budget Optional. Seconds the sweep may run. Uninstall
+	 *                         passes 0 for no limit, because it deletes the
+	 *                         pending flag afterwards and anything left behind
+	 *                         could never be found again.
 	 */
-	public function cleanup_pending_shares( int $ttl = -1 ): void {
+	public function cleanup_pending_shares( int $ttl = -1, int $time_budget = 20 ): void {
 		$cutoff   = time() - ( $ttl >= 0 ? $ttl : $this->pending_ttl() );
-		$deadline = microtime( true ) + 20;
+		$deadline = $time_budget > 0 ? microtime( true ) + $time_budget : INF;
 		$batch    = 50;
 
 		do {
