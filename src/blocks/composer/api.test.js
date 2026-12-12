@@ -54,6 +54,19 @@ describe( 'VideoMuxr api helpers', () => {
 				'Mux not configured'
 			);
 		} );
+
+		it( 'falls back to a translatable status message without a body', async () => {
+			global.fetch.mockResolvedValueOnce( {
+				ok: false,
+				status: 502,
+				json: async () => {
+					throw new SyntaxError( 'not json' );
+				},
+			} );
+			await expect( api.requestVideoMuxrUpload() ).rejects.toThrow(
+				'Request failed (HTTP 502).'
+			);
+		} );
 	} );
 
 	describe( 'pollVideoMuxrStatus', () => {

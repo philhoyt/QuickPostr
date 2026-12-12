@@ -5,6 +5,8 @@
  * No Application Passwords — the user is already logged in.
  */
 
+import { __, sprintf } from '@wordpress/i18n';
+
 const config = window.quickpostrConfig ?? {};
 
 /**
@@ -30,7 +32,11 @@ async function request( method, path, body = null ) {
 	const res = await fetch( url, init );
 
 	if ( ! res.ok ) {
-		let message = `HTTP ${ res.status }`;
+		let message = sprintf(
+			/* translators: %d: HTTP status code. */
+			__( 'Request failed (HTTP %d).', 'quickpostr' ),
+			res.status
+		);
 		try {
 			const data = await res.json();
 			message = data.message ?? message;
@@ -101,7 +107,11 @@ export async function uploadMedia( file, alt = '' ) {
 	} );
 
 	if ( ! res.ok ) {
-		let message = `HTTP ${ res.status }`;
+		let message = sprintf(
+			/* translators: %d: HTTP status code. */
+			__( 'Request failed (HTTP %d).', 'quickpostr' ),
+			res.status
+		);
 		try {
 			const data = await res.json();
 			message = data.message ?? message;
@@ -171,15 +181,27 @@ export function uploadToMux( uploadUrl, file, onProgress ) {
 			if ( xhr.status >= 200 && xhr.status < 300 ) {
 				resolve();
 			} else {
-				reject( new Error( `Upload failed (HTTP ${ xhr.status })` ) );
+				reject(
+					new Error(
+						sprintf(
+							/* translators: %d: HTTP status code. */
+							__( 'Upload failed (HTTP %d).', 'quickpostr' ),
+							xhr.status
+						)
+					)
+				);
 			}
 		} );
 
 		xhr.addEventListener( 'error', () =>
-			reject( new Error( 'Upload failed — network error.' ) )
+			reject(
+				new Error(
+					__( 'Upload failed — network error.', 'quickpostr' )
+				)
+			)
 		);
 		xhr.addEventListener( 'abort', () =>
-			reject( new Error( 'Upload cancelled.' ) )
+			reject( new Error( __( 'Upload cancelled.', 'quickpostr' ) ) )
 		);
 
 		xhr.send( file );
@@ -212,7 +234,14 @@ export function pollVideoMuxrStatus( uploadId ) {
 				);
 
 				if ( data.status === 'errored' ) {
-					reject( new Error( 'Mux could not process this video.' ) );
+					reject(
+						new Error(
+							__(
+								'Mux could not process this video.',
+								'quickpostr'
+							)
+						)
+					);
 					return;
 				}
 
@@ -231,7 +260,12 @@ export function pollVideoMuxrStatus( uploadId ) {
 
 			if ( attempts >= MAX_ATTEMPTS ) {
 				reject(
-					new Error( 'Timed out waiting for the video to process.' )
+					new Error(
+						__(
+							'Timed out waiting for the video to process.',
+							'quickpostr'
+						)
+					)
 				);
 				return;
 			}
