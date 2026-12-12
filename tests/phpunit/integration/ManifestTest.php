@@ -152,6 +152,9 @@ final class ManifestTest extends QuickPostrTestCase {
 		( new QuickPostr_Manifest() )->register_rewrite_rules();
 		$wp_rewrite->flush_rules();
 
+		// The plugin serves these routes on parse_request and exits, which
+		// would end the test run. WP_UnitTestCase restores hooks afterwards.
+		remove_all_actions( 'parse_request' );
 		$this->go_to( home_url( $path ) );
 
 		$this->assertSame( '1', get_query_var( $query ), 'The rewrite rule must match the route.' );

@@ -43,7 +43,7 @@ class QuickPostr_Manifest {
 		add_action( 'init', array( $this, 'register_rewrite_rules' ) );
 		add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
 		add_filter( 'redirect_canonical', array( $this, 'skip_canonical_redirect' ) );
-		add_action( 'template_redirect', array( $this, 'maybe_serve_route' ) );
+		add_action( 'parse_request', array( $this, 'maybe_serve_route' ) );
 		add_action( 'wp_head', array( $this, 'print_manifest_link' ) );
 		add_action( 'wp_after_insert_post', array( $this, 'claim_shared_uploads' ), 10, 2 );
 		add_action( self::CLEANUP_HOOK, array( $this, 'cleanup_pending_shares' ) );
@@ -127,16 +127,24 @@ class QuickPostr_Manifest {
 
 	/**
 	 * Dispatch the matched PWA route, if any. Each handler sends its own
-	 * response and exits, so nothing falls through to template loading.
+	 * response and exits.
+	 *
+	 * Runs on parse_request, straight after the rewrite rules match. WP_Query
+	 * ignores these query vars, so waiting for template_redirect ran the full
+	 * home-page main query only to discard it. Exiting here also means core's
+	 * canonical redirect never sees these routes; skip_canonical_redirect()
+	 * stays as a guard should anything serve them later in the request.
+	 *
+	 * @param \WP $wp The request being parsed.
 	 */
-	public function maybe_serve_route(): void {
-		if ( get_query_var( 'quickpostr_manifest' ) ) {
+	public function maybe_serve_route( \WP $wp ): void {
+		if ( ! empty( $wp->query_vars['quickpostr_manifest'] ) ) {
 			$this->serve_manifest();
 		}
-		if ( get_query_var( 'quickpostr_sw' ) ) {
+		if ( ! empty( $wp->query_vars['quickpostr_sw'] ) ) {
 			$this->serve_service_worker();
 		}
-		if ( get_query_var( 'quickpostr_share' ) ) {
+		if ( ! empty( $wp->query_vars['quickpostr_share'] ) ) {
 			$this->handle_share();
 		}
 	}
