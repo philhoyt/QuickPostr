@@ -27,9 +27,9 @@ const videoMuxr = config.videoMuxr ?? null;
  * Flow: pick/drop video (or choose from library) → optional caption → upload media → create post.
  *
  * Props:
- *   onSuccess (wpPost, mediaUrl) => void
+ *   onSuccess (wpPost) => void
  * @param {Object}                                                            root0
- * @param {(post: Object, mediaUrl: string) => void}                          root0.onSuccess
+ * @param {(post: Object) => void}                                            root0.onSuccess
  * @param {string}                                                            root0.postDate
  * @param {string}                                                            root0.title
  * @param {(title: string) => void}                                           root0.onTitleChange
