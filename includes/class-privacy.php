@@ -105,6 +105,14 @@ class QuickPostr_Privacy {
 				),
 			);
 
+			$ip_hash = get_comment_meta( (int) $comment->comment_ID, QuickPostr_Rest::LIKE_IP_META, true );
+			if ( $ip_hash ) {
+				$item[] = array(
+					'name'  => __( 'IP address hash', 'quickpostr' ),
+					'value' => $ip_hash,
+				);
+			}
+
 			$data[] = array(
 				'group_id'          => 'quickpostr-likes',
 				'group_label'       => __( 'QuickPostr likes', 'quickpostr' ),
@@ -166,31 +174,39 @@ class QuickPostr_Privacy {
 			return array();
 		}
 
+		// Two sources (the address on the row, and the account's user ID) are
+		// merged into one ordered ID list before paging, so a page never
+		// drops rows the way paging each source and slicing the union did.
 		$base = array(
 			'type'    => QuickPostr_Rest::LIKE_COMMENT_TYPE,
 			'status'  => 'any',
-			'number'  => self::PAGE_SIZE,
-			'offset'  => ( max( 1, $page ) - 1 ) * self::PAGE_SIZE,
+			'fields'  => 'ids',
 			'orderby' => 'comment_ID',
 			'order'   => 'ASC',
 		);
 
-		$by_email = get_comments( array_merge( $base, array( 'author_email' => $email_address ) ) );
-		$found    = array();
-		foreach ( $by_email as $comment ) {
-			$found[ (int) $comment->comment_ID ] = $comment;
-		}
-
+		$ids  = get_comments( array_merge( $base, array( 'author_email' => $email_address ) ) );
 		$user = get_user_by( 'email', $email_address );
 		if ( $user instanceof \WP_User ) {
-			$by_user = get_comments( array_merge( $base, array( 'user_id' => $user->ID ) ) );
-			foreach ( $by_user as $comment ) {
-				$found[ (int) $comment->comment_ID ] = $comment;
-			}
+			$ids = array_merge( $ids, get_comments( array_merge( $base, array( 'user_id' => $user->ID ) ) ) );
 		}
 
-		// Paging is per source; cap so the caller's "done" test stays sound.
-		return array_slice( array_values( $found ), 0, self::PAGE_SIZE );
+		$ids = array_values( array_unique( array_map( 'intval', $ids ) ) );
+		sort( $ids );
+		$ids = array_slice( $ids, ( max( 1, $page ) - 1 ) * self::PAGE_SIZE, self::PAGE_SIZE );
+
+		if ( ! $ids ) {
+			return array();
+		}
+
+		return get_comments(
+			array(
+				'comment__in' => $ids,
+				'type'        => QuickPostr_Rest::LIKE_COMMENT_TYPE,
+				'status'      => 'any',
+				'orderby'     => 'comment__in',
+			)
+		);
 	}
 
 	/**
@@ -204,7 +220,7 @@ class QuickPostr_Privacy {
 		}
 
 		$paragraphs = array(
-			__( 'When you like a post, QuickPostr records that like so the count stays accurate and you are not counted twice. If you are logged in, the like is stored against your user account and email address. If you are not logged in, QuickPostr stores the name you enter, the email address you enter if you choose to provide one, and a one-way hash of your IP address. The hash is used only to recognise a repeat like on the same post — your IP address itself is not stored. Likes appear in the personal-data export and are deleted by an erasure request. The like button also remembers in your browser which posts you have liked.', 'quickpostr' ),
+			__( 'When you like a post, QuickPostr records that like so the count stays accurate and you are not counted twice. If you are logged in, the like is stored against your user account and email address. If you are not logged in, QuickPostr stores the name you enter, the email address you enter if you choose to provide one, and a one-way hash of your IP address. The hash is used only to recognise a repeat like on the same post — your IP address itself is not stored. Likes appear in the personal-data export and are deleted by an erasure request; a like given without an email address cannot be matched to such a request. Likes from an account are deleted with the account. The like button also remembers in your browser which posts you have liked.', 'quickpostr' ),
 			__( 'If this site uses the location feature, authors can attach a place to a post. When you add a location, the place name you type or your current coordinates are sent to a geocoding service to look up an address. Unless the site uses Google geocoding, your browser sends them directly to OpenStreetMap Nominatim (run by the OpenStreetMap Foundation), which sees your IP address and the location you searched. With Google geocoding, the request goes through this site\'s server to Google, so Google does not see your IP address. The resulting place name and coordinates are stored with the post and shown publicly.', 'quickpostr' ),
 			__( 'Photos shared into the composer from a device share sheet are uploaded to this site before you publish. If you do not publish a post using the photo within 24 hours, it is deleted automatically. Photos uploaded through the composer have their camera metadata (including GPS coordinates) removed when the site has image stripping enabled and the image processing library is available; otherwise the metadata is kept with the file.', 'quickpostr' ),
 			__( 'Likes are removed if the post they belong to is deleted, and all like records are removed if the plugin is uninstalled.', 'quickpostr' ),

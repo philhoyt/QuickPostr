@@ -92,6 +92,60 @@ final class PrivacyTest extends QuickPostrTestCase {
 		$this->assertSame( 'Grace', $fields['Name'] );
 	}
 
+	/**
+	 * PRV-06 (2026-12-11 audit): the stored IP hash is personal data the
+	 * eraser removes, so the export shows it too.
+	 */
+	public function test_anonymous_export_includes_the_ip_hash(): void {
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
+		$this->like(
+			array(
+				'name'  => 'Grace',
+				'email' => 'grace@example.test',
+			)
+		);
+		unset( $_SERVER['REMOTE_ADDR'] );
+
+		$export = $this->privacy->export_likes( 'grace@example.test' );
+		$fields = array_column( $export['data'][0]['data'], 'value', 'name' );
+
+		$this->assertArrayHasKey( 'IP address hash', $fields );
+		$this->assertStringNotContainsString( '203.0.113.5', $fields['IP address hash'] );
+	}
+
+	/**
+	 * PRV-06 (2026-12-11 audit): rows found by the address and rows found by
+	 * the account are merged, in ID order, without duplicates.
+	 */
+	public function test_export_merges_email_and_account_likes(): void {
+		$user_id = self::factory()->user->create( array( 'user_email' => 'ada@example.test' ) );
+		$second  = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+
+		$by_account = wp_insert_comment(
+			array(
+				'comment_post_ID'      => $this->post_id,
+				'user_id'              => $user_id,
+				'comment_author_email' => 'old-address@example.test',
+				'comment_type'         => \QuickPostr_Rest::LIKE_COMMENT_TYPE,
+			)
+		);
+		$by_email   = wp_insert_comment(
+			array(
+				'comment_post_ID'      => $second,
+				'user_id'              => $user_id,
+				'comment_author_email' => 'ada@example.test',
+				'comment_type'         => \QuickPostr_Rest::LIKE_COMMENT_TYPE,
+			)
+		);
+
+		$export = $this->privacy->export_likes( 'ada@example.test' );
+
+		$this->assertSame(
+			array( 'quickpostr-like-' . $by_account, 'quickpostr-like-' . $by_email ),
+			array_column( $export['data'], 'item_id' )
+		);
+	}
+
 	public function test_unknown_email_exports_nothing(): void {
 		$this->like( array( 'name' => 'Someone' ) );
 
