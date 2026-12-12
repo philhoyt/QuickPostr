@@ -49,6 +49,57 @@ export function buildSinglePhotoContent(
 }
 
 /**
+ * Upload a photo post's images if they are fresh files, then build its
+ * content: a single image block for one photo, a gallery for two or more.
+ *
+ * Photos are all files or all library picks: every way of adding photos
+ * replaces the whole set, so the first photo says which.
+ *
+ * @param {Array<{file: File|null, mediaId: number|null, sourceUrl: string|null, alt: string}>} photos  At least one photo.
+ * @param {string}                                                                              caption Raw caption text.
+ * @param {(file: File, alt: string) => Promise<{id: number, source_url: string}>}              upload  Uploads one file, e.g. uploadMedia().
+ * @return {Promise<{format: string, content: string}>} Post format and content.
+ */
+export async function buildPhotoPost( photos, caption, upload ) {
+	const isFromFiles = photos[ 0 ].file !== null;
+	const mediaItems = isFromFiles
+		? (
+				await Promise.all(
+					photos.map( ( p ) =>
+						upload( p.file, resolveAlt( p.alt, caption ) )
+					)
+				)
+			).map( ( m, i ) => ( {
+				id: m.id,
+				source_url: m.source_url,
+				alt: photos[ i ].alt,
+			} ) )
+		: photos.map( ( p ) => ( {
+				id: p.mediaId,
+				source_url: p.sourceUrl,
+				alt: p.alt,
+			} ) );
+
+	if ( mediaItems.length >= 2 ) {
+		return {
+			format: 'gallery',
+			content: buildGalleryContent( mediaItems, caption ),
+		};
+	}
+
+	const [ media ] = mediaItems;
+	return {
+		format: 'image',
+		content: buildSinglePhotoContent(
+			media.id,
+			media.source_url,
+			caption,
+			media.alt
+		),
+	};
+}
+
+/**
  * Build serialized gallery block content as a core/gallery block with the
  * QuickPostr Slider block style. The output matches core/gallery save() for
  * WP 6.7+ (nested-images format) so the block editor validates cleanly.
