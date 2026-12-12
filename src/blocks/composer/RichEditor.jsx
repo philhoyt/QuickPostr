@@ -4,6 +4,7 @@
 import { useState, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { create, toHTMLString } from '@wordpress/rich-text';
+import { isBlankEditorHtml } from './statusContent.js';
 
 /** Element tag names that make text bold or italic. */
 const BOLD_TAGS = new Set( [ 'B', 'STRONG' ] );
@@ -79,23 +80,29 @@ function readFormatState( root ) {
  * Uses document.execCommand for format toggling (broad browser support).
  *
  * Props:
+ *   value       {string} — the current HTML, as last passed to onChange or set
+ *                          by the parent (draft resume, reset after submit)
  *   placeholder {string}
  *   disabled    {boolean}
  *   editorRef   {React.RefObject} — forwarded ref to the contenteditable div
  *   onChange    (html: string) => void
  * @param {Object}                 root0
+ * @param {string}                 root0.value
  * @param {string}                 root0.placeholder
  * @param {boolean}                root0.disabled
  * @param {React.RefObject}        root0.editorRef
  * @param {(html: string) => void} root0.onChange
  */
 export default function RichEditor( {
+	value,
 	placeholder,
 	disabled,
 	editorRef,
 	onChange,
 } ) {
-	const [ isEmpty, setIsEmpty ] = useState( true );
+	// Read from value, not from input events: the parent also writes the
+	// editor directly (draft resume, reset after submit), which fires none.
+	const isEmpty = isBlankEditorHtml( value );
 	// Drives aria-pressed on the Bold / Italic buttons.
 	const [ formats, setFormats ] = useState( { bold: false, italic: false } );
 
@@ -127,11 +134,10 @@ export default function RichEditor( {
 			return;
 		}
 		const empty = el.innerText.trim() === '';
-		setIsEmpty( empty );
 		setFormats( readFormatState( el ) );
 		const rawHtml = empty ? '' : el.innerHTML;
-		const value = create( { html: rawHtml } );
-		onChange( toHTMLString( { value } ) );
+		const richValue = create( { html: rawHtml } );
+		onChange( toHTMLString( { value: richValue } ) );
 	}
 
 	function handleKeyDown( e ) {
