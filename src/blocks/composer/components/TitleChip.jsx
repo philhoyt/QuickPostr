@@ -10,7 +10,7 @@ import MetaChip from './MetaChip.jsx';
  * as the content changes. Type in the panel and you override that.
  *
  * An empty value means "no override" — the composer sends an empty title and
- * QuickPostr_Rest lets PHP generate the canonical one, exactly as before.
+ * QuickPostr::assign_source_terms() generates the canonical one in PHP.
  *
  * Props:
  *   value     {string}   — the user's override, '' when untouched
