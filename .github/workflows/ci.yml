@@ -19,8 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Floor matches "Requires PHP: 8.1" in the plugin header.
-        php: [ '8.1', '8.2', '8.3', '8.4', '8.5' ]
+        # Floor matches "Requires PHP: 8.1" in the plugin header; the top tracks
+        # the newest PHP in wordpress-develop's phpunit-tests.yml.
+        php: [ '8.1', '8.2', '8.3', '8.4', '8.5', '8.6' ]
 
     steps:
       - name: Checkout
