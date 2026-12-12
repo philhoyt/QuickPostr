@@ -45,17 +45,22 @@ if ( ! $qp_can_edit && ! $qp_can_delete ) {
 	return;
 }
 
-// Inline config for the Delete action (Edit is a plain link to the WP editor).
-wp_add_inline_script(
-	'quickpostr-post-actions-view',
-	'window.quickpostrPostActions = ' . wp_json_encode(
-		array(
-			'restUrl' => rest_url(),
-			'nonce'   => wp_create_nonce( 'wp_rest' ),
-		)
-	) . ';',
-	'before'
-);
+// Config for the Delete action (Edit is a plain link to the WP editor),
+// printed once per page however many posts a Query Loop renders.
+static $qp_post_actions_config_added = false;
+if ( ! $qp_post_actions_config_added ) {
+	wp_add_inline_script(
+		'quickpostr-post-actions-view',
+		'window.quickpostrPostActions = ' . wp_json_encode(
+			array(
+				'restUrl' => rest_url(),
+				'nonce'   => wp_create_nonce( 'wp_rest' ),
+			)
+		) . ';',
+		'before'
+	);
+	$qp_post_actions_config_added = true;
+}
 
 $qp_wrapper_attributes = get_block_wrapper_attributes(
 	array(
