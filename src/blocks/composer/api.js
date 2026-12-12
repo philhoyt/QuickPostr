@@ -282,105 +282,54 @@ export function pollVideoMuxrStatus( uploadId ) {
 }
 
 /**
- * Fetch the most-used tags, ordered by post count descending.
+ * REST helpers for one taxonomy: popular terms, search, create, and fetch one.
  *
- * @return {Promise<Array>} Popular tags.
+ * @param {string} restBase Taxonomy REST base, e.g. 'tags' or 'categories'.
+ * @return {{getPopular: () => Promise<Array>, search: (search: string) => Promise<Array>, create: (name: string) => Promise<{id: number, name: string}>, get: (id: number) => Promise<{id: number, name: string}>}} Term helpers.
  */
-export function getPopularTags() {
-	const qs = new URLSearchParams( {
-		orderby: 'count',
-		order: 'desc',
-		per_page: '8',
-		_fields: 'id,name',
-	} );
-	return request( 'GET', `/wp/v2/tags?${ qs }` );
+function termApi( restBase ) {
+	const route = `/wp/v2/${ restBase }`;
+
+	return {
+		// The most-used terms, ordered by post count descending.
+		getPopular() {
+			const qs = new URLSearchParams( {
+				orderby: 'count',
+				order: 'desc',
+				per_page: '8',
+				_fields: 'id,name',
+			} );
+			return request( 'GET', `${ route }?${ qs }` );
+		},
+		search( search ) {
+			const qs = new URLSearchParams( {
+				search,
+				per_page: '10',
+				_fields: 'id,name',
+			} );
+			return request( 'GET', `${ route }?${ qs }` );
+		},
+		create( name ) {
+			return request( 'POST', route, { name } );
+		},
+		get( id ) {
+			return request( 'GET', `${ route }/${ id }?_fields=id,name` );
+		},
+	};
 }
 
-/**
- * Fetch the most-used categories, ordered by post count descending.
- *
- * @return {Promise<Array>} Popular categories.
- */
-export function getPopularCategories() {
-	const qs = new URLSearchParams( {
-		orderby: 'count',
-		order: 'desc',
-		per_page: '8',
-		_fields: 'id,name',
-	} );
-	return request( 'GET', `/wp/v2/categories?${ qs }` );
-}
+const tagApi = termApi( 'tags' );
+const categoryApi = termApi( 'categories' );
 
-/**
- * Search tags by name.
- *
- * @param {string} search
- * @return {Promise<Array>} Matching tags.
- */
-export function searchTags( search ) {
-	const qs = new URLSearchParams( {
-		search,
-		per_page: '10',
-		_fields: 'id,name',
-	} );
-	return request( 'GET', `/wp/v2/tags?${ qs }` );
-}
+export const getPopularTags = tagApi.getPopular;
+export const searchTags = tagApi.search;
+export const createTag = tagApi.create;
+export const getTag = tagApi.get;
 
-/**
- * Create a new tag.
- *
- * @param {string} name
- * @return {Promise<{id: number, name: string}>} Created tag.
- */
-export function createTag( name ) {
-	return request( 'POST', '/wp/v2/tags', { name } );
-}
-
-/**
- * Search categories by name.
- *
- *
- * @param {string} search
- * @return {Promise<Array>} Matching categories.
- */
-export function searchCategories( search ) {
-	const qs = new URLSearchParams( {
-		search,
-		per_page: '10',
-		_fields: 'id,name',
-	} );
-	return request( 'GET', `/wp/v2/categories?${ qs }` );
-}
-
-/**
- * Create a new category.
- *
- * @param {string} name
- * @return {Promise<{id: number, name: string}>} Created category.
- */
-export function createCategory( name ) {
-	return request( 'POST', '/wp/v2/categories', { name } );
-}
-
-/**
- * Fetch a single category by ID.
- *
- * @param {number} id
- * @return {Promise<{id: number, name: string}>} Category object.
- */
-export function getCategory( id ) {
-	return request( 'GET', `/wp/v2/categories/${ id }?_fields=id,name` );
-}
-
-/**
- * Fetch a single tag by ID.
- *
- * @param {number} id
- * @return {Promise<{id: number, name: string}>} Tag object.
- */
-export function getTag( id ) {
-	return request( 'GET', `/wp/v2/tags/${ id }?_fields=id,name` );
-}
+export const getPopularCategories = categoryApi.getPopular;
+export const searchCategories = categoryApi.search;
+export const createCategory = categoryApi.create;
+export const getCategory = categoryApi.get;
 
 /**
  * Update an existing post.

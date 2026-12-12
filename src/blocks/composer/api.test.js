@@ -208,3 +208,69 @@ describe( 'uploadMedia', () => {
 		);
 	} );
 } );
+
+describe( 'term helpers', () => {
+	let api;
+
+	beforeEach( () => {
+		window.quickpostrConfig = {
+			restUrl: 'https://example.com/wp-json',
+			nonce: 'test-nonce',
+		};
+		jest.resetModules();
+		api = require( './api.js' );
+		global.fetch = jest.fn().mockResolvedValue( {
+			ok: true,
+			status: 200,
+			json: async () => [],
+		} );
+	} );
+
+	afterEach( () => {
+		delete global.fetch;
+	} );
+
+	const base = 'https://example.com/wp-json/wp/v2';
+
+	it.each( [
+		[
+			'getPopularTags',
+			[],
+			`${ base }/tags?orderby=count&order=desc&per_page=8&_fields=id%2Cname`,
+		],
+		[
+			'getPopularCategories',
+			[],
+			`${ base }/categories?orderby=count&order=desc&per_page=8&_fields=id%2Cname`,
+		],
+		[
+			'searchTags',
+			[ 'cat pics' ],
+			`${ base }/tags?search=cat+pics&per_page=10&_fields=id%2Cname`,
+		],
+		[
+			'searchCategories',
+			[ 'news' ],
+			`${ base }/categories?search=news&per_page=10&_fields=id%2Cname`,
+		],
+		[ 'getTag', [ 4 ], `${ base }/tags/4?_fields=id,name` ],
+		[ 'getCategory', [ 9 ], `${ base }/categories/9?_fields=id,name` ],
+	] )( '%s GETs the expected URL', async ( fn, args, expected ) => {
+		await api[ fn ]( ...args );
+		const [ url, init ] = global.fetch.mock.calls[ 0 ];
+		expect( url ).toBe( expected );
+		expect( init.method ).toBe( 'GET' );
+		expect( init.body ).toBeUndefined();
+	} );
+
+	it.each( [
+		[ 'createTag', `${ base }/tags` ],
+		[ 'createCategory', `${ base }/categories` ],
+	] )( '%s POSTs the name', async ( fn, expected ) => {
+		await api[ fn ]( 'Travel' );
+		const [ url, init ] = global.fetch.mock.calls[ 0 ];
+		expect( url ).toBe( expected );
+		expect( init.method ).toBe( 'POST' );
+		expect( JSON.parse( init.body ) ).toEqual( { name: 'Travel' } );
+	} );
+} );
