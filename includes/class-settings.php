@@ -113,37 +113,38 @@ class QuickPostr_Settings {
 			'quickpostr_general'
 		);
 
-		add_settings_field(
-			'hide_admin_bar',
-			esc_html__( 'Hide Admin Bar', 'quickpostr' ),
-			array( $this, 'field_hide_admin_bar' ),
-			'quickpostr',
-			'quickpostr_general'
+		$checkboxes = array(
+			'hide_admin_bar'        => array(
+				'title'       => __( 'Hide Admin Bar', 'quickpostr' ),
+				'description' => __( 'Hide the WordPress admin bar for non-administrator roles.', 'quickpostr' ),
+			),
+			'hide_admin_bar_admins' => array(
+				'title'       => __( 'Hide Admin Bar (Administrators)', 'quickpostr' ),
+				'description' => __( 'Also hide the WordPress admin bar for administrators.', 'quickpostr' ),
+			),
+			'front_end_edit'        => array(
+				'title'       => __( 'Front-End Post Management', 'quickpostr' ),
+				'description' => __( 'Show Edit (opens the WordPress editor) and Delete actions on posts from the front end.', 'quickpostr' ),
+			),
+			'strip_exif'            => array(
+				'title'       => __( 'Strip Photo Metadata', 'quickpostr' ),
+				'description' => __( 'Strip EXIF metadata (GPS, camera info) from uploaded images. Requires the Imagick PHP extension.', 'quickpostr' ),
+			),
 		);
 
-		add_settings_field(
-			'hide_admin_bar_admins',
-			esc_html__( 'Hide Admin Bar (Administrators)', 'quickpostr' ),
-			array( $this, 'field_hide_admin_bar_admins' ),
-			'quickpostr',
-			'quickpostr_general'
-		);
-
-		add_settings_field(
-			'front_end_edit',
-			esc_html__( 'Front-End Post Management', 'quickpostr' ),
-			array( $this, 'field_front_end_edit' ),
-			'quickpostr',
-			'quickpostr_general'
-		);
-
-		add_settings_field(
-			'strip_exif',
-			esc_html__( 'Strip Photo Metadata', 'quickpostr' ),
-			array( $this, 'field_strip_exif' ),
-			'quickpostr',
-			'quickpostr_general'
-		);
+		foreach ( $checkboxes as $key => $field ) {
+			add_settings_field(
+				$key,
+				esc_html( $field['title'] ),
+				array( $this, 'field_checkbox' ),
+				'quickpostr',
+				'quickpostr_general',
+				array(
+					'key'         => $key,
+					'description' => $field['description'],
+				)
+			);
+		}
 
 		add_settings_field(
 			'composer_page_id',
@@ -262,54 +263,18 @@ class QuickPostr_Settings {
 	}
 
 	/**
-	 * Render the hide_admin_bar checkbox field.
+	 * Render one of the boolean settings as a checkbox.
+	 *
+	 * @param array $args { key: setting key, description: translated help text }.
 	 */
-	public function field_hide_admin_bar(): void {
+	public function field_checkbox( array $args ): void {
 		$settings = self::get();
 		printf(
-			'<input type="checkbox" name="%1$s[hide_admin_bar]" value="1"%2$s> <span class="description">%3$s</span>',
+			'<input type="checkbox" name="%1$s[%2$s]" value="1"%3$s> <span class="description">%4$s</span>',
 			esc_attr( self::OPTION_KEY ),
-			checked( $settings['hide_admin_bar'], true, false ),
-			esc_html__( 'Hide the WordPress admin bar for non-administrator roles.', 'quickpostr' )
-		);
-	}
-
-	/**
-	 * Render the hide_admin_bar_admins checkbox field.
-	 */
-	public function field_hide_admin_bar_admins(): void {
-		$settings = self::get();
-		printf(
-			'<input type="checkbox" name="%1$s[hide_admin_bar_admins]" value="1"%2$s> <span class="description">%3$s</span>',
-			esc_attr( self::OPTION_KEY ),
-			checked( $settings['hide_admin_bar_admins'], true, false ),
-			esc_html__( 'Also hide the WordPress admin bar for administrators.', 'quickpostr' )
-		);
-	}
-
-	/**
-	 * Render the front_end_edit checkbox field.
-	 */
-	public function field_front_end_edit(): void {
-		$settings = self::get();
-		printf(
-			'<input type="checkbox" name="%1$s[front_end_edit]" value="1"%2$s> <span class="description">%3$s</span>',
-			esc_attr( self::OPTION_KEY ),
-			checked( $settings['front_end_edit'], true, false ),
-			esc_html__( 'Show Edit (opens the WordPress editor) and Delete actions on posts from the front end.', 'quickpostr' )
-		);
-	}
-
-	/**
-	 * Render the strip_exif checkbox field.
-	 */
-	public function field_strip_exif(): void {
-		$settings = self::get();
-		printf(
-			'<input type="checkbox" name="%1$s[strip_exif]" value="1"%2$s> <span class="description">%3$s</span>',
-			esc_attr( self::OPTION_KEY ),
-			checked( $settings['strip_exif'], true, false ),
-			esc_html__( 'Strip EXIF metadata (GPS, camera info) from uploaded images. Requires the Imagick PHP extension.', 'quickpostr' )
+			esc_attr( $args['key'] ),
+			checked( $settings[ $args['key'] ], true, false ),
+			esc_html( $args['description'] )
 		);
 	}
 
@@ -356,92 +321,101 @@ class QuickPostr_Settings {
 			<hr>
 			<h2><?php esc_html_e( 'Companion Plugins', 'quickpostr' ); ?></h2>
 
-			<?php if ( function_exists( 'geo_tagr_get_post_meta' ) ) : ?>
-			<div class="notice notice-success inline" style="margin:0 0 8px">
-				<p>
-					<strong><?php esc_html_e( 'GeoTagr', 'quickpostr' ); ?></strong>
-					&mdash;
-					<?php esc_html_e( 'Active. Users can tag a location on their posts from the composer.', 'quickpostr' ); ?>
-				</p>
-			</div>
-			<?php else : ?>
-			<div class="notice notice-info inline" style="margin:0 0 8px">
-				<p>
-					<strong><?php esc_html_e( 'GeoTagr', 'quickpostr' ); ?></strong>
-					&mdash;
-					<?php
-					printf(
-						/* translators: %s: link to GeoTagr releases page */
-						esc_html__( 'Install and activate %s to let users tag a location on their posts directly from the composer.', 'quickpostr' ),
-						'<a href="https://github.com/philhoyt/geotagr/releases/latest" target="_blank" rel="noopener noreferrer">' . esc_html__( 'GeoTagr', 'quickpostr' ) . '</a>'
-					);
-					?>
-				</p>
-			</div>
-			<?php endif; ?>
-
-			<?php if ( class_exists( 'Better_Bookmarks' ) ) : ?>
-			<div class="notice notice-success inline" style="margin:0">
-				<p>
-					<strong><?php esc_html_e( 'Better Bookmarks', 'quickpostr' ); ?></strong>
-					&mdash;
-					<?php esc_html_e( 'Active. The Link composer will display a rich preview card when users paste a URL.', 'quickpostr' ); ?>
-				</p>
-			</div>
-			<?php else : ?>
-			<div class="notice notice-info inline" style="margin:0">
-				<p>
-					<strong><?php esc_html_e( 'Better Bookmarks', 'quickpostr' ); ?></strong>
-					&mdash;
-					<?php
-					printf(
-						/* translators: %s: link to Better Bookmarks releases page */
-						esc_html__( 'Install and activate %s to display a rich Open Graph preview card when users paste a URL in the Link composer.', 'quickpostr' ),
-						'<a href="https://github.com/philhoyt/BetterBookmarks/releases/latest" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Better Bookmarks', 'quickpostr' ) . '</a>'
-					);
-					?>
-				</p>
-			</div>
-			<?php endif; ?>
-
-			<?php if ( function_exists( 'videomuxr_is_configured' ) && videomuxr_is_configured() ) : ?>
-			<div class="notice notice-success inline" style="margin:8px 0 0">
-				<p>
-					<strong><?php esc_html_e( 'VideoMuxr', 'quickpostr' ); ?></strong>
-					&mdash;
-					<?php esc_html_e( 'Active. Video uploads route through Mux for transcoding and CDN-hosted playback.', 'quickpostr' ); ?>
-				</p>
-			</div>
-			<?php elseif ( function_exists( 'videomuxr_is_configured' ) ) : ?>
-			<div class="notice notice-warning inline" style="margin:8px 0 0">
-				<p>
-					<strong><?php esc_html_e( 'VideoMuxr', 'quickpostr' ); ?></strong>
-					&mdash;
-					<?php
-					printf(
-						/* translators: %s: link to the VideoMuxr settings page */
-						esc_html__( 'Active but not configured. Add your Mux API credentials in %s to route video uploads through Mux.', 'quickpostr' ),
-						'<a href="' . esc_url( admin_url( 'options-general.php?page=videomuxr' ) ) . '">' . esc_html__( 'Settings → VideoMuxr', 'quickpostr' ) . '</a>'
-					);
-					?>
-				</p>
-			</div>
-			<?php else : ?>
-			<div class="notice notice-info inline" style="margin:8px 0 0">
-				<p>
-					<strong><?php esc_html_e( 'VideoMuxr', 'quickpostr' ); ?></strong>
-					&mdash;
-					<?php
-					printf(
-						/* translators: %s: link to VideoMuxr releases page */
-						esc_html__( 'Install and activate %s to route video uploads through Mux for transcoding and CDN-hosted playback.', 'quickpostr' ),
-						'<a href="https://github.com/philhoyt/VideoMuxr/releases/latest" target="_blank" rel="noopener noreferrer">' . esc_html__( 'VideoMuxr', 'quickpostr' ) . '</a>'
-					);
-					?>
-				</p>
-			</div>
-			<?php endif; ?>
+			<?php
+			foreach ( $this->companion_notices() as $notice ) {
+				$this->render_companion_notice( $notice );
+			}
+			?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * One notice per companion plugin, describing its state.
+	 *
+	 * @return array<int, array{name: string, status: string, margin: string, message: string}> Messages are escaped HTML.
+	 */
+	private function companion_notices(): array {
+		$geotagr = function_exists( 'geo_tagr_get_post_meta' )
+			? array( 'success', esc_html__( 'Active. Users can tag a location on their posts from the composer.', 'quickpostr' ) )
+			: array(
+				'info',
+				sprintf(
+					/* translators: %s: link to GeoTagr releases page */
+					esc_html__( 'Install and activate %s to let users tag a location on their posts directly from the composer.', 'quickpostr' ),
+					'<a href="https://github.com/philhoyt/geotagr/releases/latest" target="_blank" rel="noopener noreferrer">' . esc_html__( 'GeoTagr', 'quickpostr' ) . '</a>'
+				),
+			);
+
+		$bookmarks = class_exists( 'Better_Bookmarks' )
+			? array( 'success', esc_html__( 'Active. The Link composer will display a rich preview card when users paste a URL.', 'quickpostr' ) )
+			: array(
+				'info',
+				sprintf(
+					/* translators: %s: link to Better Bookmarks releases page */
+					esc_html__( 'Install and activate %s to display a rich Open Graph preview card when users paste a URL in the Link composer.', 'quickpostr' ),
+					'<a href="https://github.com/philhoyt/BetterBookmarks/releases/latest" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Better Bookmarks', 'quickpostr' ) . '</a>'
+				),
+			);
+
+		if ( function_exists( 'videomuxr_is_configured' ) && videomuxr_is_configured() ) {
+			$videomuxr = array( 'success', esc_html__( 'Active. Video uploads route through Mux for transcoding and CDN-hosted playback.', 'quickpostr' ) );
+		} elseif ( function_exists( 'videomuxr_is_configured' ) ) {
+			$videomuxr = array(
+				'warning',
+				sprintf(
+					/* translators: %s: link to the VideoMuxr settings page */
+					esc_html__( 'Active but not configured. Add your Mux API credentials in %s to route video uploads through Mux.', 'quickpostr' ),
+					'<a href="' . esc_url( admin_url( 'options-general.php?page=videomuxr' ) ) . '">' . esc_html__( 'Settings → VideoMuxr', 'quickpostr' ) . '</a>'
+				),
+			);
+		} else {
+			$videomuxr = array(
+				'info',
+				sprintf(
+					/* translators: %s: link to VideoMuxr releases page */
+					esc_html__( 'Install and activate %s to route video uploads through Mux for transcoding and CDN-hosted playback.', 'quickpostr' ),
+					'<a href="https://github.com/philhoyt/VideoMuxr/releases/latest" target="_blank" rel="noopener noreferrer">' . esc_html__( 'VideoMuxr', 'quickpostr' ) . '</a>'
+				),
+			);
+		}
+
+		return array(
+			array(
+				'name'    => __( 'GeoTagr', 'quickpostr' ),
+				'status'  => $geotagr[0],
+				'margin'  => '0 0 8px',
+				'message' => $geotagr[1],
+			),
+			array(
+				'name'    => __( 'Better Bookmarks', 'quickpostr' ),
+				'status'  => $bookmarks[0],
+				'margin'  => '0',
+				'message' => $bookmarks[1],
+			),
+			array(
+				'name'    => __( 'VideoMuxr', 'quickpostr' ),
+				'status'  => $videomuxr[0],
+				'margin'  => '8px 0 0',
+				'message' => $videomuxr[1],
+			),
+		);
+	}
+
+	/**
+	 * Print one companion-plugin notice.
+	 *
+	 * @param array{name: string, status: string, margin: string, message: string} $notice Notice; the message is escaped HTML.
+	 */
+	private function render_companion_notice( array $notice ): void {
+		?>
+			<div class="notice notice-<?php echo esc_attr( $notice['status'] ); ?> inline" style="margin:<?php echo esc_attr( $notice['margin'] ); ?>">
+				<p>
+					<strong><?php echo esc_html( $notice['name'] ); ?></strong>
+					&mdash;
+					<?php echo $notice['message']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built in companion_notices(). ?>
+				</p>
+			</div>
 		<?php
 	}
 }

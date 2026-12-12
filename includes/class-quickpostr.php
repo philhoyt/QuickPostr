@@ -24,6 +24,50 @@ class QuickPostr {
 	const VERSION_OPTION = 'quickpostr_version';
 
 	/**
+	 * Post meta flag marking a post as written through the composer.
+	 */
+	const POST_FLAG_META = '_quickpostr_post';
+
+	/**
+	 * Post meta flag set when the author typed their own title.
+	 */
+	const CUSTOM_TITLE_META = '_quickpostr_custom_title';
+
+	/**
+	 * Private taxonomy recording where a post came from and its kind.
+	 */
+	const SOURCE_TAXONOMY = 'quickpostr_source';
+
+	/**
+	 * Source term for each post format the composer writes. Formats not
+	 * listed (including none) are status posts.
+	 */
+	const FORMAT_TERMS = array(
+		'image'   => 'photo',
+		'link'    => 'link',
+		'video'   => 'video',
+		'gallery' => 'gallery',
+	);
+
+	/**
+	 * Source term for every composer post, alongside its kind.
+	 */
+	const APP_TERM = 'app';
+
+	/**
+	 * Generated titles longer than this many characters are truncated.
+	 * Mirrored by TITLE_MAX_CHARS in src/blocks/composer/useAutoTitle.js.
+	 */
+	const TITLE_MAX_CHARS = 55;
+
+	/**
+	 * A truncated title breaks at the last space only past this many
+	 * characters; otherwise it is cut mid-word. Mirrored by TITLE_MIN_BREAK
+	 * in src/blocks/composer/useAutoTitle.js.
+	 */
+	const TITLE_MIN_BREAK = 30;
+
+	/**
 	 * Initialise all subsystems.
 	 */
 	public function init(): void {
@@ -56,110 +100,17 @@ class QuickPostr {
 	 * View scripts are referenced by handle (not file:) in block.json so they
 	 * must be registered here before register_block_type processes the metadata.
 	 * All view scripts read their asset manifest for dependencies (including wp-i18n).
+	 * The extensions registry has no strings, so it loads no translations.
 	 */
 	public function register_block(): void {
-		$composer_asset_file = QUICKPOSTR_PATH . 'build/blocks/composer/view.asset.php';
-		$composer_asset      = file_exists( $composer_asset_file )
-			? require $composer_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		$post_actions_asset_file = QUICKPOSTR_PATH . 'build/blocks/post-actions/view.asset.php';
-		$post_actions_asset      = file_exists( $post_actions_asset_file )
-			? require $post_actions_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		$share_asset_file = QUICKPOSTR_PATH . 'build/blocks/share-post/view.asset.php';
-		$share_asset      = file_exists( $share_asset_file )
-			? require $share_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		$extensions_asset_file = QUICKPOSTR_PATH . 'build/extensions/registry.asset.php';
-		$extensions_asset      = file_exists( $extensions_asset_file )
-			? require $extensions_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
 		// The registry must run before the composer and before every companion
 		// script, so both list it as a dependency; see src/extensions/registry.js.
-		wp_register_script(
-			'quickpostr-extensions',
-			QUICKPOSTR_URL . 'build/extensions/registry.js',
-			$extensions_asset['dependencies'],
-			$extensions_asset['version'],
-			array( 'in_footer' => true )
-		);
-
-		wp_register_script(
-			'quickpostr-composer-view',
-			QUICKPOSTR_URL . 'build/blocks/composer/view.js',
-			array_merge( array( 'quickpostr-extensions' ), $composer_asset['dependencies'] ),
-			$composer_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-composer-view', 'quickpostr' );
-
-		wp_register_script(
-			'quickpostr-post-actions-view',
-			QUICKPOSTR_URL . 'build/blocks/post-actions/view.js',
-			$post_actions_asset['dependencies'],
-			$post_actions_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-post-actions-view', 'quickpostr' );
-
-		wp_register_script(
-			'quickpostr-share-post-view',
-			QUICKPOSTR_URL . 'build/blocks/share-post/view.js',
-			$share_asset['dependencies'],
-			$share_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-share-post-view', 'quickpostr' );
-
-		$like_post_asset_file = QUICKPOSTR_PATH . 'build/blocks/like-post/view.asset.php';
-		$like_post_asset      = file_exists( $like_post_asset_file )
-			? require $like_post_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		wp_register_script(
-			'quickpostr-like-post-view',
-			QUICKPOSTR_URL . 'build/blocks/like-post/view.js',
-			$like_post_asset['dependencies'],
-			$like_post_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-like-post-view', 'quickpostr' );
-
-		$gallery_slider_asset_file = QUICKPOSTR_PATH . 'build/gallery-slider/view.asset.php';
-		$gallery_slider_asset      = file_exists( $gallery_slider_asset_file )
-			? require $gallery_slider_asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => QUICKPOSTR_VERSION,
-			);
-
-		wp_register_script(
-			'quickpostr-gallery-slider-view',
-			QUICKPOSTR_URL . 'build/gallery-slider/view.js',
-			$gallery_slider_asset['dependencies'],
-			$gallery_slider_asset['version'],
-			array( 'in_footer' => true )
-		);
-		wp_set_script_translations( 'quickpostr-gallery-slider-view', 'quickpostr' );
+		$this->register_view_script( 'quickpostr-extensions', 'extensions/registry', array(), false );
+		$this->register_view_script( 'quickpostr-composer-view', 'blocks/composer/view', array( 'quickpostr-extensions' ) );
+		$this->register_view_script( 'quickpostr-post-actions-view', 'blocks/post-actions/view' );
+		$this->register_view_script( 'quickpostr-share-post-view', 'blocks/share-post/view' );
+		$this->register_view_script( 'quickpostr-like-post-view', 'blocks/like-post/view' );
+		$this->register_view_script( 'quickpostr-gallery-slider-view', 'gallery-slider/view' );
 
 		wp_register_style(
 			'quickpostr-gallery-slider-style',
@@ -180,6 +131,50 @@ class QuickPostr {
 				'label' => __( 'QuickPostr Slider', 'quickpostr' ),
 			)
 		);
+	}
+
+	/**
+	 * Register a built script with the dependencies from its asset file.
+	 *
+	 * @param string $handle       Script handle.
+	 * @param string $relative     Path under build/ without the extension.
+	 * @param array  $extra_deps   Handles to load before the asset file's dependencies.
+	 * @param bool   $translations Whether to load the script's JSON translations.
+	 */
+	private function register_view_script( string $handle, string $relative, array $extra_deps = array(), bool $translations = true ): void {
+		$asset = $this->asset( $relative );
+
+		wp_register_script(
+			$handle,
+			QUICKPOSTR_URL . 'build/' . $relative . '.js',
+			array_merge( $extra_deps, $asset['dependencies'] ),
+			$asset['version'],
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+
+		if ( $translations ) {
+			wp_set_script_translations( $handle, 'quickpostr' );
+		}
+	}
+
+	/**
+	 * Read a built script's asset file, or a fallback before the first build.
+	 *
+	 * @param string $relative Path under build/ without the extension.
+	 * @return array{dependencies: array, version: string}
+	 */
+	private function asset( string $relative ): array {
+		$file = QUICKPOSTR_PATH . 'build/' . $relative . '.asset.php';
+
+		return file_exists( $file )
+			? require $file
+			: array(
+				'dependencies' => array(),
+				'version'      => QUICKPOSTR_VERSION,
+			);
 	}
 
 	/**
@@ -255,7 +250,7 @@ class QuickPostr {
 	public function register_post_meta(): void {
 		register_post_meta(
 			'post',
-			'_quickpostr_post',
+			self::POST_FLAG_META,
 			array(
 				'type'              => 'string',
 				'single'            => true,
@@ -266,9 +261,7 @@ class QuickPostr {
 				'sanitize_callback' => static function ( $value ): string {
 					return '' === (string) $value || '0' === (string) $value ? '' : '1';
 				},
-				'auth_callback'     => function () {
-					return current_user_can( 'edit_posts' );
-				},
+				'auth_callback'     => array( $this, 'can_flag_post' ),
 			)
 		);
 	}
@@ -294,11 +287,23 @@ class QuickPostr {
 	}
 
 	/**
+	 * Whether the current user may set the composer flag on this post.
+	 *
+	 * @param bool   $allowed   Whether the user can add the meta, as filtered so far.
+	 * @param string $meta_key  The meta key.
+	 * @param int    $object_id The post ID.
+	 * @return bool
+	 */
+	public function can_flag_post( $allowed, $meta_key, $object_id ): bool {
+		return current_user_can( 'edit_post', (int) $object_id );
+	}
+
+	/**
 	 * Register the private quickpostr_source taxonomy.
 	 */
 	public function register_taxonomy(): void {
 		register_taxonomy(
-			'quickpostr_source',
+			self::SOURCE_TAXONOMY,
 			'post',
 			array(
 				'label'              => __( 'QuickPostr Source', 'quickpostr' ),
@@ -323,10 +328,10 @@ class QuickPostr {
 	 * taxonomy must already be registered when this is called.
 	 */
 	public function seed_terms(): void {
-		$terms = array( 'app', 'status', 'photo', 'link', 'video', 'gallery' );
+		$terms = array_merge( array( self::APP_TERM, 'status' ), array_values( self::FORMAT_TERMS ) );
 		foreach ( $terms as $slug ) {
-			if ( ! term_exists( $slug, 'quickpostr_source' ) ) {
-				wp_insert_term( $slug, 'quickpostr_source', array( 'slug' => $slug ) );
+			if ( ! term_exists( $slug, self::SOURCE_TAXONOMY ) ) {
+				wp_insert_term( $slug, self::SOURCE_TAXONOMY, array( 'slug' => $slug ) );
 			}
 		}
 	}
@@ -340,27 +345,25 @@ class QuickPostr {
 	 * @param \WP_REST_Request $request The REST request.
 	 */
 	public function assign_source_terms( \WP_Post $post, \WP_REST_Request $request ): void {
-		if ( ! get_post_meta( $post->ID, '_quickpostr_post', true ) ) {
+		if ( ! get_post_meta( $post->ID, self::POST_FLAG_META, true ) ) {
 			return;
 		}
 
-		$raw_format = get_post_format( $post->ID );
-		$format     = $raw_format ? $raw_format : 'status';
+		$format_term = self::FORMAT_TERMS[ (string) get_post_format( $post->ID ) ] ?? 'status';
 
-		if ( 'image' === $format ) {
-			$format_term = 'photo';
-		} elseif ( 'link' === $format ) {
-			$format_term = 'link';
-		} elseif ( 'video' === $format ) {
-			$format_term = 'video';
-		} elseif ( 'gallery' === $format ) {
-			$format_term = 'gallery';
-		} else {
-			$format_term = 'status';
-		}
+		wp_set_object_terms( $post->ID, array( self::APP_TERM, $format_term ), self::SOURCE_TAXONOMY );
 
-		wp_set_object_terms( $post->ID, array( 'app', $format_term ), 'quickpostr_source' );
+		$this->apply_title( $post, $request, $format_term );
+	}
 
+	/**
+	 * Keep a title the author typed, or generate one.
+	 *
+	 * @param \WP_Post         $post        The inserted post.
+	 * @param \WP_REST_Request $request     The REST request.
+	 * @param string           $format_term The post's source term (status, photo, …).
+	 */
+	private function apply_title( \WP_Post $post, \WP_REST_Request $request, string $format_term ): void {
 		// A title the user actually typed wins. Read it from the request rather
 		// than from $post->post_title: this hook also runs on updates, and the
 		// composer's auto-saved draft already carries a PHP-generated title by
@@ -373,15 +376,15 @@ class QuickPostr {
 
 		if ( '' !== $requested_title ) {
 			// Flagged so suppress_title() knows to leave this one visible.
-			update_post_meta( $post->ID, '_quickpostr_custom_title', '1' );
+			update_post_meta( $post->ID, self::CUSTOM_TITLE_META, '1' );
 			return;
 		}
 
-		delete_post_meta( $post->ID, '_quickpostr_custom_title' );
+		delete_post_meta( $post->ID, self::CUSTOM_TITLE_META );
 
 		// Otherwise generate the authoritative title. The composer sends an
 		// empty title in that case — PHP owns the canonical value.
-		$date  = wp_date( 'M j, Y', strtotime( $post->post_date ) );
+		$date  = wp_date( self::title_date_format(), strtotime( $post->post_date ) );
 		$title = $this->generate_title( $post->post_content, $format_term, $date );
 
 		if ( $title ) {
@@ -392,6 +395,33 @@ class QuickPostr {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Translated label for each source term, used for titles of posts with
+	 * no text.
+	 *
+	 * @return array<string, string> Source term => label.
+	 */
+	private static function format_labels(): array {
+		return array(
+			'status'  => __( 'Status', 'quickpostr' ),
+			'photo'   => __( 'Photo', 'quickpostr' ),
+			'link'    => __( 'Link', 'quickpostr' ),
+			'video'   => __( 'Video', 'quickpostr' ),
+			'gallery' => __( 'Gallery', 'quickpostr' ),
+		);
+	}
+
+	/**
+	 * PHP date format of the date in a generated title. The composer formats
+	 * its title preview with the same string, via render.php.
+	 *
+	 * @return string
+	 */
+	public static function title_date_format(): string {
+		/* translators: PHP date format for the date in an auto-generated post title, see https://www.php.net/manual/datetime.format.php */
+		return _x( 'M j, Y', 'auto title date format', 'quickpostr' );
 	}
 
 	/**
@@ -409,28 +439,24 @@ class QuickPostr {
 		$source = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $content ) ) );
 
 		if ( empty( $source ) ) {
-			if ( 'photo' === $format ) {
-				$label = __( 'Photo', 'quickpostr' );
-			} elseif ( 'link' === $format ) {
-				$label = __( 'Link', 'quickpostr' );
-			} elseif ( 'video' === $format ) {
-				$label = __( 'Video', 'quickpostr' );
-			} elseif ( 'gallery' === $format ) {
-				$label = __( 'Gallery', 'quickpostr' );
-			} else {
-				$label = __( 'Status', 'quickpostr' );
-			}
-			return $label . ' — ' . ( $date ? $date : wp_date( 'M j, Y' ) );
+			$labels = self::format_labels();
+			$label  = $labels[ $format ] ?? $labels['status'];
+			return sprintf(
+				/* translators: 1: post kind (Status, Photo, …), 2: date. Title of a post with no text. */
+				__( '%1$s — %2$s', 'quickpostr' ),
+				$label,
+				$date ? $date : wp_date( self::title_date_format() )
+			);
 		}
 
-		if ( mb_strlen( $source ) <= 55 ) {
+		if ( mb_strlen( $source ) <= self::TITLE_MAX_CHARS ) {
 			return $source;
 		}
 
-		$truncated  = mb_substr( $source, 0, 55 );
+		$truncated  = mb_substr( $source, 0, self::TITLE_MAX_CHARS );
 		$last_space = mb_strrpos( $truncated, ' ' );
 
-		return ( $last_space > 30
+		return ( $last_space > self::TITLE_MIN_BREAK
 			? mb_substr( $truncated, 0, $last_space )
 			: $truncated
 		) . '…';
@@ -453,10 +479,10 @@ class QuickPostr {
 		if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
 			return $title;
 		}
-		if ( get_post_meta( $post_id, '_quickpostr_custom_title', true ) ) {
+		if ( get_post_meta( $post_id, self::CUSTOM_TITLE_META, true ) ) {
 			return $title;
 		}
-		if ( has_term( 'app', 'quickpostr_source', $post_id ) ) {
+		if ( has_term( self::APP_TERM, self::SOURCE_TAXONOMY, $post_id ) ) {
 			return '';
 		}
 		return $title;
@@ -599,6 +625,12 @@ class QuickPostr {
 	 * @return int
 	 */
 	public function exclude_like_comments_from_count( int|string $count, int $post_id ): int {
+		// No comments means no likes: skip the like-count read, and with it
+		// the backfill write for posts that predate the cached count.
+		if ( (int) $count <= 0 ) {
+			return 0;
+		}
+
 		$rest = new QuickPostr_Rest();
 		return max( 0, (int) $count - $rest->get_like_count( $post_id ) );
 	}

@@ -46,6 +46,19 @@
 	transition: fill 150ms ease;
 }
 
+/* Visually hidden, read before the count as the button's name. */
+.qp-like-post__label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
 .qp-like-post__count {
 	font-size: 0.875rem;
 	line-height: 1;
@@ -193,8 +206,9 @@
 	transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
+/* Transparent outline, not none: forced-colors mode draws it and drops the shadow. */
 .qp-like-modal__input:focus {
-	outline: none;
+	outline: 2px solid transparent;
 	border-color: #e11d48;
 	box-shadow: 0 0 0 2px #e11d48;
 }

@@ -15,12 +15,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Auth gate: must be logged in with posting capability.
 if ( ! is_user_logged_in() || ! current_user_can( 'edit_posts' ) ) {
 	return;
 }
 
-// Optionally enforce allowed_roles from plugin settings.
+// Visibility only: the composer renders for the roles chosen in Settings →
+// QuickPostr. It is not a security boundary; the REST routes it calls run
+// core's own capability checks.
 $qp_settings     = QuickPostr_Settings::get();
 $qp_allowed      = (array) $qp_settings['allowed_roles'];
 $quickpostr_user = wp_get_current_user();
@@ -30,19 +31,16 @@ if ( ! array_intersect( $qp_user_roles, $qp_allowed ) ) {
 	return;
 }
 
-// Build the config object passed to the React app.
 // The view script and stylesheet are enqueued automatically via block.json.
-$qp_avatar_urls  = rest_get_avatar_urls( $quickpostr_user->user_email );
-$qp_actor_handle = '';
+$qp_avatar_urls = rest_get_avatar_urls( $quickpostr_user->user_email );
 
 $qp_config = array(
 	'restUrl'                   => rest_url(),
 	'nonce'                     => wp_create_nonce( 'wp_rest' ),
 	'currentUser'               => array(
-		'id'          => $quickpostr_user->ID,
-		'name'        => $quickpostr_user->display_name,
-		'avatarUrls'  => $qp_avatar_urls,
-		'actorHandle' => $qp_actor_handle,
+		'id'         => $quickpostr_user->ID,
+		'name'       => $quickpostr_user->display_name,
+		'avatarUrls' => $qp_avatar_urls,
 	),
 	'settings'                  => array(
 		'defaultStatus'   => $qp_settings['default_status'],
@@ -53,6 +51,8 @@ $qp_config = array(
 		'placeholderText' => $attributes['placeholderText'] ?? __( "What's on your mind?", 'quickpostr' ),
 	),
 	'maxUploadSize'             => wp_max_upload_size(),
+	// The translated date format of auto titles, so the preview matches PHP.
+	'titleDateFormat'           => QuickPostr::title_date_format(),
 	// Clock data for the composer's date control. serverNow is the authoritative
 	// anchor: the browser advances it with elapsed time rather than trusting the
 	// device clock, which may be wrong or set to another timezone. timezoneString
@@ -89,8 +89,12 @@ $qp_extensions = new QuickPostr_Extensions();
 $qp_extensions->enqueue_assets();
 $qp_config['extensions'] = $qp_extensions->config_for_js();
 
-// Enqueue the WP media modal so PhotoComposer can open the library picker.
-wp_enqueue_media();
+// The media modal backs the photo and video library pickers. Every composer
+// can switch to those modes without a reload, so it loads whenever the user
+// can use it; MediaDropzone hides the library button when wp.media is absent.
+if ( current_user_can( 'upload_files' ) ) {
+	wp_enqueue_media();
+}
 
 wp_add_inline_script(
 	'quickpostr-composer-view',
@@ -101,7 +105,6 @@ wp_add_inline_script(
 // Block wrapper attributes (handles align, color, spacing supports).
 $qp_wrapper_attributes = get_block_wrapper_attributes(
 	array(
-		'id'    => 'quickpostr-composer',
 		'class' => 'quickpostr-composer-root',
 	)
 );

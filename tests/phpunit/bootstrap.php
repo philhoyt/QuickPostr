@@ -20,6 +20,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once dirname( __DIR__, 2 ) . '/includes/class-quickpostr.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-settings.php';
+require_once dirname( __DIR__, 2 ) . '/includes/class-lock.php';
+require_once dirname( __DIR__, 2 ) . '/includes/class-rate-limit.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-rest.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-manifest.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-privacy.php';

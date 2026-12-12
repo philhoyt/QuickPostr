@@ -1,5 +1,6 @@
 import MicroModal from 'micromodal';
 import { __ } from '@wordpress/i18n';
+import { speak } from '@wordpress/a11y';
 
 /**
  * Like Post — front-end view script.
@@ -17,6 +18,19 @@ import { __ } from '@wordpress/i18n';
 
 	const MODAL_ID = 'qp-like-modal';
 
+	// localStorage key prefix marking a post an anonymous visitor has liked.
+	const STORAGE_PREFIX = 'qp_liked_';
+
+	/**
+	 * REST URL that toggles (or, anonymously, adds) a like on a post.
+	 *
+	 * @param {string} postId Post ID.
+	 * @return {string} The like endpoint URL.
+	 */
+	function likeUrl( postId ) {
+		return config.restUrl + 'quickpostr/v1/posts/' + postId + '/like';
+	}
+
 	const HEART_SVG =
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="qp-like-post__icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
 
@@ -25,62 +39,160 @@ import { __ } from '@wordpress/i18n';
 	let modal = null;
 	let currentWrapper = null;
 
+	/**
+	 * Like state per post ID, shared by every like block for that post, so a
+	 * page showing one post twice (a feed plus a sidebar) stays consistent.
+	 *
+	 * @type {Map<string, {liked: boolean, count: number, pending: boolean}>}
+	 */
+	const postState = new Map();
+
+	const CLOSE_SVG =
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+	/**
+	 * Create an element. Strings in `children` become text nodes, so a
+	 * translation can never inject markup; only the constant SVG icons go in
+	 * through `html`.
+	 *
+	 * @param {string}                  tag      Tag name.
+	 * @param {Object}                  attrs    Attributes; `html` sets innerHTML from a constant.
+	 * @param {Array<string|Node|null>} children Child nodes or text.
+	 * @return {HTMLElement} The element.
+	 */
+	function h( tag, attrs = {}, children = [] ) {
+		const el = document.createElement( tag );
+		Object.keys( attrs ).forEach( function ( key ) {
+			if ( key === 'html' ) {
+				el.innerHTML = attrs.html;
+			} else if ( attrs[ key ] === true ) {
+				el.setAttribute( key, '' );
+			} else {
+				el.setAttribute( key, attrs[ key ] );
+			}
+		} );
+		children.forEach( function ( child ) {
+			if ( child !== null ) {
+				el.append( child );
+			}
+		} );
+		return el;
+	}
+
+	function buildLoginSection() {
+		return [
+			h( 'div', { class: 'qp-like-modal__login-section' }, [
+				h( 'p', { class: 'qp-like-modal__login-desc' }, [
+					__(
+						'Log in to like and unlike posts on future visits.',
+						'quickpostr'
+					),
+				] ),
+				h( 'a', { href: '', class: 'qp-like-modal__login-btn' }, [
+					__( 'Log In', 'quickpostr' ),
+				] ),
+			] ),
+			h(
+				'div',
+				{ class: 'qp-like-modal__divider', 'aria-hidden': 'true' },
+				[ h( 'span', {}, [ __( 'or', 'quickpostr' ) ] ) ]
+			),
+		];
+	}
+
+	function buildForm() {
+		const submit = h( 'button', {
+			type: 'submit',
+			class: 'qp-like-modal__submit',
+			html: HEART_SVG,
+		} );
+		submit.append( ' ' + __( 'Like this post', 'quickpostr' ) );
+
+		return h( 'form', { class: 'qp-like-modal__form', novalidate: true }, [
+			h( 'div', {
+				class: 'qp-like-modal__error',
+				role: 'alert',
+				hidden: true,
+			} ),
+			h(
+				'label',
+				{ class: 'qp-like-modal__label', for: 'qp-like-name' },
+				[ __( 'Name', 'quickpostr' ) ]
+			),
+			h( 'input', {
+				class: 'qp-like-modal__input',
+				id: 'qp-like-name',
+				type: 'text',
+				name: 'name',
+				required: true,
+				autocomplete: 'name',
+			} ),
+			h(
+				'label',
+				{ class: 'qp-like-modal__label', for: 'qp-like-email' },
+				[
+					__( 'Email', 'quickpostr' ) + ' ',
+					h( 'span', { class: 'qp-like-modal__optional' }, [
+						__( '(optional)', 'quickpostr' ),
+					] ),
+				]
+			),
+			h( 'input', {
+				class: 'qp-like-modal__input',
+				id: 'qp-like-email',
+				type: 'email',
+				name: 'email',
+				autocomplete: 'email',
+			} ),
+			submit,
+		] );
+	}
+
 	function buildModal() {
-		const el = document.createElement( 'div' );
-		el.id = MODAL_ID;
-		el.className = 'qp-like-modal';
-		el.setAttribute( 'aria-hidden', 'true' );
+		const dialog = h(
+			'div',
+			{
+				class: 'qp-like-modal__dialog',
+				role: 'dialog',
+				'aria-modal': 'true',
+				'aria-labelledby': 'qp-like-modal-title',
+			},
+			[
+				h( 'button', {
+					type: 'button',
+					class: 'qp-like-modal__close',
+					'aria-label': __( 'Close', 'quickpostr' ),
+					'data-micromodal-close': true,
+					html: CLOSE_SVG,
+				} ),
+				h(
+					'h2',
+					{
+						id: 'qp-like-modal-title',
+						class: 'qp-like-modal__title',
+					},
+					[ __( 'Like this post', 'quickpostr' ) ]
+				),
+				...( config.showLogin ? buildLoginSection() : [] ),
+				buildForm(),
+			]
+		);
 
-		const loginSection = config.showLogin
-			? '<div class="qp-like-modal__login-section">' +
-				'<p class="qp-like-modal__login-desc">' +
-				__(
-					'Log in to like and unlike posts on future visits.',
-					'quickpostr'
-				) +
-				'</p>' +
-				'<a href="" class="qp-like-modal__login-btn">' +
-				__( 'Log In', 'quickpostr' ) +
-				'</a>' +
-				'</div>' +
-				'<div class="qp-like-modal__divider" aria-hidden="true"><span>' +
-				__( 'or', 'quickpostr' ) +
-				'</span></div>'
-			: '';
-
-		el.innerHTML =
-			'<div class="qp-like-modal__backdrop" tabindex="-1" data-micromodal-close>' +
-			'<div class="qp-like-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="qp-like-modal-title">' +
-			'<button type="button" class="qp-like-modal__close" aria-label="' +
-			__( 'Close', 'quickpostr' ) +
-			'" data-micromodal-close>' +
-			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
-			'</button>' +
-			'<h2 id="qp-like-modal-title" class="qp-like-modal__title">' +
-			__( 'Like this post', 'quickpostr' ) +
-			'</h2>' +
-			loginSection +
-			'<form class="qp-like-modal__form" novalidate>' +
-			'<div class="qp-like-modal__error" role="alert" hidden></div>' +
-			'<label class="qp-like-modal__label" for="qp-like-name">' +
-			__( 'Name', 'quickpostr' ) +
-			'</label>' +
-			'<input class="qp-like-modal__input" id="qp-like-name" type="text" name="name" required autocomplete="name">' +
-			'<label class="qp-like-modal__label" for="qp-like-email">' +
-			__( 'Email', 'quickpostr' ) +
-			' <span class="qp-like-modal__optional">' +
-			__( '(optional)', 'quickpostr' ) +
-			'</span>' +
-			'</label>' +
-			'<input class="qp-like-modal__input" id="qp-like-email" type="email" name="email" autocomplete="email">' +
-			'<button type="submit" class="qp-like-modal__submit">' +
-			HEART_SVG +
-			' ' +
-			__( 'Like this post', 'quickpostr' ) +
-			'</button>' +
-			'</form>' +
-			'</div>' +
-			'</div>';
+		const el = h(
+			'div',
+			{ id: MODAL_ID, class: 'qp-like-modal', 'aria-hidden': 'true' },
+			[
+				h(
+					'div',
+					{
+						class: 'qp-like-modal__backdrop',
+						tabindex: '-1',
+						'data-micromodal-close': true,
+					},
+					[ dialog ]
+				),
+			]
+		);
 
 		el.querySelector( '.qp-like-modal__form' ).addEventListener(
 			'submit',
@@ -153,7 +265,7 @@ import { __ } from '@wordpress/i18n';
 			body.email = email;
 		}
 
-		fetch( config.restUrl + 'quickpostr/v1/posts/' + postId + '/like', {
+		fetch( likeUrl( postId ), {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify( body ),
@@ -170,7 +282,7 @@ import { __ } from '@wordpress/i18n';
 			} )
 			.then( function ( data ) {
 				try {
-					localStorage.setItem( 'qp_liked_' + postId, 'true' );
+					localStorage.setItem( STORAGE_PREFIX + postId, 'true' );
 				} catch ( e ) {
 					// localStorage unavailable — state won't persist across page loads.
 				}
@@ -193,8 +305,8 @@ import { __ } from '@wordpress/i18n';
 	}
 
 	/**
-	 * Reflect liked state on the button. The accessible name stays constant
-	 * ("Like this post"); aria-pressed carries the state. Once an anonymous
+	 * Reflect liked state on the button. The accessible name stays "Like
+	 * this post" plus the count; aria-pressed carries the state. Once an anonymous
 	 * visitor has liked, the button no longer opens the dialog, so drop
 	 * aria-haspopup.
 	 *
@@ -210,6 +322,11 @@ import { __ } from '@wordpress/i18n';
 	}
 
 	function applyLikedToAllBlocks( postId, liked, count ) {
+		const state = postState.get( postId );
+		if ( state ) {
+			state.liked = liked;
+			state.count = count;
+		}
 		document
 			.querySelectorAll( '.qp-like-post[data-post-id="' + postId + '"]' )
 			.forEach( function ( wrapper ) {
@@ -226,6 +343,78 @@ import { __ } from '@wordpress/i18n';
 
 	// ── Per-block init ─────────────────────────────────────────────────────────
 
+	/**
+	 * The shared state for a post, seeded from the first block rendered for it.
+	 *
+	 * @param {HTMLElement} wrapper A like block.
+	 * @return {{liked: boolean, count: number, pending: boolean}} State.
+	 */
+	function stateFor( wrapper ) {
+		const postId = wrapper.dataset.postId;
+		if ( ! postState.has( postId ) ) {
+			postState.set( postId, {
+				liked: wrapper.dataset.liked === 'true',
+				count: parseInt( wrapper.dataset.count, 10 ) || 0,
+				pending: false,
+			} );
+		}
+		return postState.get( postId );
+	}
+
+	/**
+	 * Toggle a logged-in user's like, optimistically across every block for
+	 * the post, rolling back and announcing the failure if the request fails.
+	 *
+	 * @param {string} postId Post ID.
+	 */
+	function toggleLike( postId ) {
+		const state = postState.get( postId );
+		if ( state.pending ) {
+			return;
+		}
+		state.pending = true;
+
+		const prevLiked = state.liked;
+		const prevCount = state.count;
+		const nextLiked = ! prevLiked;
+
+		applyLikedToAllBlocks(
+			postId,
+			nextLiked,
+			nextLiked ? prevCount + 1 : prevCount - 1
+		);
+
+		fetch( likeUrl( postId ), {
+			method: 'POST',
+			headers: {
+				'X-WP-Nonce': config.nonce,
+				'Content-Type': 'application/json',
+			},
+		} )
+			.then( function ( response ) {
+				if ( ! response.ok ) {
+					throw new Error( 'Request failed' );
+				}
+				return response.json();
+			} )
+			.then( function ( data ) {
+				applyLikedToAllBlocks( postId, data.liked, data.count );
+			} )
+			.catch( function () {
+				applyLikedToAllBlocks( postId, prevLiked, prevCount );
+				speak(
+					__(
+						'Your like could not be saved. Please try again.',
+						'quickpostr'
+					),
+					'assertive'
+				);
+			} )
+			.finally( function () {
+				state.pending = false;
+			} );
+	}
+
 	function initLikePost( wrapper ) {
 		const button = wrapper.querySelector( '.qp-like-post__button' );
 		const countEl = wrapper.querySelector( '.qp-like-post__count' );
@@ -235,73 +424,35 @@ import { __ } from '@wordpress/i18n';
 
 		const postId = wrapper.dataset.postId;
 		const loggedIn = wrapper.dataset.loggedIn === 'true';
-		let liked = wrapper.dataset.liked === 'true';
-		let count = parseInt( wrapper.dataset.count, 10 ) || 0;
-		let pending = false;
+		const state = stateFor( wrapper );
 
-		// For anonymous users, restore liked state from localStorage.
 		if ( ! loggedIn ) {
 			try {
-				if ( localStorage.getItem( 'qp_liked_' + postId ) === 'true' ) {
-					liked = true;
-					setLikedState( button, true );
+				if (
+					localStorage.getItem( STORAGE_PREFIX + postId ) === 'true'
+				) {
+					state.liked = true;
 				}
 			} catch ( e ) {
 				// localStorage unavailable.
 			}
 		}
 
+		// The server rendered every block for this post in the same state;
+		// only an anonymous like remembered in this browser differs from it.
+		if ( ! loggedIn && state.liked ) {
+			setLikedState( button, true );
+		}
+
 		button.addEventListener( 'click', function () {
-			if ( ! loggedIn ) {
-				if ( liked ) {
-					return; // Anonymous users cannot unlike.
-				}
+			if ( loggedIn ) {
+				toggleLike( postId );
+				return;
+			}
+			if ( ! state.liked ) {
 				openModal( wrapper );
-				return;
 			}
-
-			// Logged-in toggle.
-			if ( pending ) {
-				return;
-			}
-			pending = true;
-
-			const prevLiked = liked;
-			const prevCount = count;
-
-			liked = ! liked;
-			count = liked ? count + 1 : count - 1;
-			setLikedState( button, liked );
-			countEl.textContent = count;
-
-			fetch( config.restUrl + 'quickpostr/v1/posts/' + postId + '/like', {
-				method: 'POST',
-				headers: {
-					'X-WP-Nonce': config.nonce,
-					'Content-Type': 'application/json',
-				},
-			} )
-				.then( function ( response ) {
-					if ( ! response.ok ) {
-						throw new Error( 'Request failed' );
-					}
-					return response.json();
-				} )
-				.then( function ( data ) {
-					liked = data.liked;
-					count = data.count;
-					setLikedState( button, liked );
-					countEl.textContent = count;
-				} )
-				.catch( function () {
-					liked = prevLiked;
-					count = prevCount;
-					setLikedState( button, prevLiked );
-					countEl.textContent = prevCount;
-				} )
-				.finally( function () {
-					pending = false;
-				} );
+			// Anonymous visitors cannot unlike.
 		} );
 	}
 

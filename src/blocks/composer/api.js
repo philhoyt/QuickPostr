@@ -5,7 +5,47 @@
  * No Application Passwords — the user is already logged in.
  */
 
-const config = window.quickpostrConfig ?? {};
+import { __, sprintf } from '@wordpress/i18n';
+import { config } from './config.js';
+
+/**
+ * Post meta key that marks a post as created by QuickPostr. PHP reads the same
+ * key; the two cannot share one constant.
+ */
+export const QUICKPOSTR_POST_META = '_quickpostr_post';
+
+/**
+ * Absolute URL for a REST route.
+ *
+ * @param {string} path — relative to restUrl, e.g. '/wp/v2/posts'
+ * @return {string} Absolute URL.
+ */
+function restUrl( path ) {
+	return ( config.restUrl ?? '' ).replace( /\/$/, '' ) + path;
+}
+
+/**
+ * Throw for a non-2xx response, using the REST error message when the body
+ * carries one and a status-code message otherwise.
+ *
+ * @param {Response} res
+ * @return {Promise<void>} Resolves when the response is ok.
+ */
+async function assertOk( res ) {
+	if ( res.ok ) {
+		return;
+	}
+	let message = sprintf(
+		/* translators: %d: HTTP status code. */
+		__( 'Request failed (HTTP %d).', 'quickpostr' ),
+		res.status
+	);
+	try {
+		const data = await res.json();
+		message = data.message ?? message;
+	} catch ( _ ) {}
+	throw new Error( message );
+}
 
 /**
  * @param {string}      method
@@ -14,8 +54,6 @@ const config = window.quickpostrConfig ?? {};
  * @return {Promise<unknown>} Parsed JSON response.
  */
 async function request( method, path, body = null ) {
-	const url = ( config.restUrl ?? '' ).replace( /\/$/, '' ) + path;
-
 	const headers = {
 		'X-WP-Nonce': config.nonce ?? '',
 	};
@@ -27,17 +65,8 @@ async function request( method, path, body = null ) {
 		init.body = JSON.stringify( body );
 	}
 
-	const res = await fetch( url, init );
-
-	if ( ! res.ok ) {
-		let message = `HTTP ${ res.status }`;
-		try {
-			const data = await res.json();
-			message = data.message ?? message;
-		} catch ( _ ) {}
-		throw new Error( message );
-	}
-
+	const res = await fetch( restUrl( path ), init );
+	await assertOk( res );
 	return res.json();
 }
 
@@ -85,9 +114,7 @@ export function buildQuickpostrFields( video = null ) {
  * @return {Promise<object>} The created media object (includes source_url).
  */
 export async function uploadMedia( file, alt = '' ) {
-	const url = ( config.restUrl ?? '' ).replace( /\/$/, '' ) + '/wp/v2/media';
-
-	const res = await fetch( url, {
+	const res = await fetch( restUrl( '/wp/v2/media' ), {
 		method: 'POST',
 		headers: {
 			'X-WP-Nonce': config.nonce ?? '',
@@ -99,15 +126,7 @@ export async function uploadMedia( file, alt = '' ) {
 		credentials: 'include',
 		body: file,
 	} );
-
-	if ( ! res.ok ) {
-		let message = `HTTP ${ res.status }`;
-		try {
-			const data = await res.json();
-			message = data.message ?? message;
-		} catch ( _ ) {}
-		throw new Error( message );
-	}
+	await assertOk( res );
 
 	const media = await res.json();
 
@@ -171,15 +190,27 @@ export function uploadToMux( uploadUrl, file, onProgress ) {
 			if ( xhr.status >= 200 && xhr.status < 300 ) {
 				resolve();
 			} else {
-				reject( new Error( `Upload failed (HTTP ${ xhr.status })` ) );
+				reject(
+					new Error(
+						sprintf(
+							/* translators: %d: HTTP status code. */
+							__( 'Upload failed (HTTP %d).', 'quickpostr' ),
+							xhr.status
+						)
+					)
+				);
 			}
 		} );
 
 		xhr.addEventListener( 'error', () =>
-			reject( new Error( 'Upload failed — network error.' ) )
+			reject(
+				new Error(
+					__( 'Upload failed — network error.', 'quickpostr' )
+				)
+			)
 		);
 		xhr.addEventListener( 'abort', () =>
-			reject( new Error( 'Upload cancelled.' ) )
+			reject( new Error( __( 'Upload cancelled.', 'quickpostr' ) ) )
 		);
 
 		xhr.send( file );
@@ -212,7 +243,14 @@ export function pollVideoMuxrStatus( uploadId ) {
 				);
 
 				if ( data.status === 'errored' ) {
-					reject( new Error( 'Mux could not process this video.' ) );
+					reject(
+						new Error(
+							__(
+								'Mux could not process this video.',
+								'quickpostr'
+							)
+						)
+					);
 					return;
 				}
 
@@ -231,7 +269,12 @@ export function pollVideoMuxrStatus( uploadId ) {
 
 			if ( attempts >= MAX_ATTEMPTS ) {
 				reject(
-					new Error( 'Timed out waiting for the video to process.' )
+					new Error(
+						__(
+							'Timed out waiting for the video to process.',
+							'quickpostr'
+						)
+					)
 				);
 				return;
 			}
@@ -244,105 +287,54 @@ export function pollVideoMuxrStatus( uploadId ) {
 }
 
 /**
- * Fetch the most-used tags, ordered by post count descending.
+ * REST helpers for one taxonomy: popular terms, search, create, and fetch one.
  *
- * @return {Promise<Array>} Popular tags.
+ * @param {string} restBase Taxonomy REST base, e.g. 'tags' or 'categories'.
+ * @return {{getPopular: () => Promise<Array>, search: (search: string) => Promise<Array>, create: (name: string) => Promise<{id: number, name: string}>, get: (id: number) => Promise<{id: number, name: string}>}} Term helpers.
  */
-export function getPopularTags() {
-	const qs = new URLSearchParams( {
-		orderby: 'count',
-		order: 'desc',
-		per_page: '8',
-		_fields: 'id,name',
-	} );
-	return request( 'GET', `/wp/v2/tags?${ qs }` );
+function termApi( restBase ) {
+	const route = `/wp/v2/${ restBase }`;
+
+	return {
+		// The most-used terms, ordered by post count descending.
+		getPopular() {
+			const qs = new URLSearchParams( {
+				orderby: 'count',
+				order: 'desc',
+				per_page: '8',
+				_fields: 'id,name',
+			} );
+			return request( 'GET', `${ route }?${ qs }` );
+		},
+		search( search ) {
+			const qs = new URLSearchParams( {
+				search,
+				per_page: '10',
+				_fields: 'id,name',
+			} );
+			return request( 'GET', `${ route }?${ qs }` );
+		},
+		create( name ) {
+			return request( 'POST', route, { name } );
+		},
+		get( id ) {
+			return request( 'GET', `${ route }/${ id }?_fields=id,name` );
+		},
+	};
 }
 
-/**
- * Fetch the most-used categories, ordered by post count descending.
- *
- * @return {Promise<Array>} Popular categories.
- */
-export function getPopularCategories() {
-	const qs = new URLSearchParams( {
-		orderby: 'count',
-		order: 'desc',
-		per_page: '8',
-		_fields: 'id,name',
-	} );
-	return request( 'GET', `/wp/v2/categories?${ qs }` );
-}
+const tagApi = termApi( 'tags' );
+const categoryApi = termApi( 'categories' );
 
-/**
- * Search tags by name.
- *
- * @param {string} search
- * @return {Promise<Array>} Matching tags.
- */
-export function searchTags( search ) {
-	const qs = new URLSearchParams( {
-		search,
-		per_page: '10',
-		_fields: 'id,name',
-	} );
-	return request( 'GET', `/wp/v2/tags?${ qs }` );
-}
+export const getPopularTags = tagApi.getPopular;
+export const searchTags = tagApi.search;
+export const createTag = tagApi.create;
+export const getTag = tagApi.get;
 
-/**
- * Create a new tag.
- *
- * @param {string} name
- * @return {Promise<{id: number, name: string}>} Created tag.
- */
-export function createTag( name ) {
-	return request( 'POST', '/wp/v2/tags', { name } );
-}
-
-/**
- * Search categories by name.
- *
- *
- * @param {string} search
- * @return {Promise<Array>} Matching categories.
- */
-export function searchCategories( search ) {
-	const qs = new URLSearchParams( {
-		search,
-		per_page: '10',
-		_fields: 'id,name',
-	} );
-	return request( 'GET', `/wp/v2/categories?${ qs }` );
-}
-
-/**
- * Create a new category.
- *
- * @param {string} name
- * @return {Promise<{id: number, name: string}>} Created category.
- */
-export function createCategory( name ) {
-	return request( 'POST', '/wp/v2/categories', { name } );
-}
-
-/**
- * Fetch a single category by ID.
- *
- * @param {number} id
- * @return {Promise<{id: number, name: string}>} Category object.
- */
-export function getCategory( id ) {
-	return request( 'GET', `/wp/v2/categories/${ id }?_fields=id,name` );
-}
-
-/**
- * Fetch a single tag by ID.
- *
- * @param {number} id
- * @return {Promise<{id: number, name: string}>} Tag object.
- */
-export function getTag( id ) {
-	return request( 'GET', `/wp/v2/tags/${ id }?_fields=id,name` );
-}
+export const getPopularCategories = categoryApi.getPopular;
+export const searchCategories = categoryApi.search;
+export const createCategory = categoryApi.create;
+export const getCategory = categoryApi.get;
 
 /**
  * Update an existing post.
@@ -365,7 +357,7 @@ export function getDraft() {
 }
 
 /**
- * Permanently delete a draft post (move to trash).
+ * Move a draft post to the trash.
  *
  * @param {number} id
  * @return {Promise<object>} Trashed post object.

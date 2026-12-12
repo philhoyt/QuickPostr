@@ -26,8 +26,29 @@ import { speak } from '@wordpress/a11y';
 			return;
 		}
 
-		// ── Kebab toggle (disclosure) ─────────────────────────────────────────
+		// The two halves call into each other: closing the menu resets the
+		// delete confirmation, and a successful delete closes the menu.
+		let closeMenu = () => {};
+		const resetDelete = initDeleteAction( {
+			wrapper,
+			postId,
+			toggle,
+			menu,
+			closeMenu: () => closeMenu(),
+		} );
+		closeMenu = initMenuToggle( wrapper, toggle, menu, resetDelete );
+	}
 
+	/**
+	 * Wire up the kebab toggle as a disclosure.
+	 *
+	 * @param {HTMLElement} wrapper The block wrapper.
+	 * @param {HTMLElement} toggle  The kebab button.
+	 * @param {HTMLElement} menu    The menu it discloses.
+	 * @param {() => void}  onClose Runs as the menu closes.
+	 * @return {() => void} Closes the menu.
+	 */
+	function initMenuToggle( wrapper, toggle, menu, onClose ) {
 		function firstFocusableItem() {
 			const items = menu.querySelectorAll( 'a[href], button' );
 			for ( let i = 0; i < items.length; i++ ) {
@@ -53,8 +74,7 @@ import { speak } from '@wordpress/a11y';
 		function closeMenu() {
 			menu.hidden = true;
 			toggle.setAttribute( 'aria-expanded', 'false' );
-			resetDeleteConfirm();
-			clearDeleteError();
+			onClose();
 			document.removeEventListener( 'click', onOutsideClick );
 			document.removeEventListener( 'keydown', onEscape );
 		}
@@ -81,11 +101,21 @@ import { speak } from '@wordpress/a11y';
 			}
 		}
 
-		// Edit is a plain link to the WordPress editor (rendered server-side),
-		// so it needs no JS here.
+		return closeMenu;
+	}
 
-		// ── Delete action ─────────────────────────────────────────────────────
-
+	/**
+	 * Wire up the Delete item: inline confirmation, then REST DELETE.
+	 *
+	 * @param {Object}      args
+	 * @param {HTMLElement} args.wrapper   The block wrapper.
+	 * @param {number}      args.postId    The post to delete.
+	 * @param {HTMLElement} args.toggle    The kebab button.
+	 * @param {HTMLElement} args.menu      The menu holding the Delete item.
+	 * @param {() => void}  args.closeMenu Closes the menu.
+	 * @return {() => void} Resets the confirmation and clears any error.
+	 */
+	function initDeleteAction( { wrapper, postId, toggle, menu, closeMenu } ) {
 		const deleteBtn = wrapper.querySelector(
 			'.qp-post-actions__item--delete'
 		);
@@ -125,7 +155,7 @@ import { speak } from '@wordpress/a11y';
 			deleteBtn.hidden = false;
 			confirmPanel.hidden = true;
 			if ( confirmYes ) {
-				confirmYes.disabled = false;
+				confirmYes.removeAttribute( 'aria-disabled' );
 				confirmYes.textContent = __( 'Yes, delete', 'quickpostr' );
 			}
 			// The confirm buttons just vanished; hand focus back to Delete
@@ -135,46 +165,19 @@ import { speak } from '@wordpress/a11y';
 			}
 		}
 
-		/**
-		 * Find the actions toggle of the nearest sibling card, looking forward
-		 * first and then backward.
-		 *
-		 * @param {Element} card The card about to be removed.
-		 * @return {HTMLElement|null} A toggle button to focus, or null.
-		 */
-		function neighbourToggle( card ) {
-			const dirs = [ 'nextElementSibling', 'previousElementSibling' ];
-			for ( let d = 0; d < dirs.length; d++ ) {
-				let sibling = card[ dirs[ d ] ];
-				while ( sibling ) {
-					const found = sibling.querySelector(
-						'.qp-post-actions__toggle'
-					);
-					if ( found ) {
-						return found;
-					}
-					sibling = sibling[ dirs[ d ] ];
-				}
+		function handleDeleted() {
+			closeMenu();
+			const card = wrapper.closest( 'article, li, .wp-block-post' );
+			moveFocusAway( card, toggle );
+			speak( __( 'Post deleted.', 'quickpostr' ) );
+			if ( card ) {
+				removeCard( card );
 			}
-			return null;
 		}
 
-		/**
-		 * Move focus somewhere sensible before the card is removed.
-		 *
-		 * @param {Element|null} card The card being removed, if any.
-		 */
-		function moveFocusAway( card ) {
-			let target = card ? neighbourToggle( card ) : toggle;
-			if ( ! target ) {
-				target = document.querySelector( 'main, h1' );
-				if ( target && ! target.hasAttribute( 'tabindex' ) ) {
-					target.setAttribute( 'tabindex', '-1' );
-				}
-			}
-			if ( target ) {
-				target.focus();
-			}
+		function handleFailed() {
+			resetDeleteConfirm();
+			showDeleteError();
 		}
 
 		if ( deleteBtn && confirmPanel && confirmYes && confirmNo ) {
@@ -190,7 +193,12 @@ import { speak } from '@wordpress/a11y';
 			} );
 
 			confirmYes.addEventListener( 'click', function () {
-				confirmYes.disabled = true;
+				// aria-disabled, not disabled: disabling the focused button
+				// would drop keyboard focus to the page.
+				if ( confirmYes.getAttribute( 'aria-disabled' ) === 'true' ) {
+					return;
+				}
+				confirmYes.setAttribute( 'aria-disabled', 'true' );
 				confirmYes.textContent = __( 'Deleting…', 'quickpostr' );
 
 				const url =
@@ -205,30 +213,75 @@ import { speak } from '@wordpress/a11y';
 				} )
 					.then( function ( res ) {
 						if ( res.ok ) {
-							closeMenu();
-							const card = wrapper.closest(
-								'article, li, .wp-block-post'
-							);
-							moveFocusAway( card );
-							speak( __( 'Post deleted.', 'quickpostr' ) );
-							if ( card ) {
-								card.style.transition = 'opacity 200ms ease';
-								card.style.opacity = '0';
-								setTimeout( function () {
-									card.remove();
-								}, 210 );
-							}
+							handleDeleted();
 						} else {
-							resetDeleteConfirm();
-							showDeleteError();
+							handleFailed();
 						}
 					} )
-					.catch( function () {
-						resetDeleteConfirm();
-						showDeleteError();
-					} );
+					.catch( handleFailed );
 			} );
 		}
+
+		return function () {
+			resetDeleteConfirm();
+			clearDeleteError();
+		};
+	}
+
+	/**
+	 * Find the actions toggle of the nearest sibling card, looking forward
+	 * first and then backward.
+	 *
+	 * @param {Element} card The card about to be removed.
+	 * @return {HTMLElement|null} A toggle button to focus, or null.
+	 */
+	function neighbourToggle( card ) {
+		const dirs = [ 'nextElementSibling', 'previousElementSibling' ];
+		for ( let d = 0; d < dirs.length; d++ ) {
+			let sibling = card[ dirs[ d ] ];
+			while ( sibling ) {
+				const found = sibling.querySelector(
+					'.qp-post-actions__toggle'
+				);
+				if ( found ) {
+					return found;
+				}
+				sibling = sibling[ dirs[ d ] ];
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Move focus somewhere sensible before the card is removed.
+	 *
+	 * @param {Element|null} card   The card being removed, if any.
+	 * @param {HTMLElement}  toggle This block's kebab button.
+	 */
+	function moveFocusAway( card, toggle ) {
+		let target = card ? neighbourToggle( card ) : toggle;
+		if ( ! target ) {
+			target = document.querySelector( 'main, h1' );
+			if ( target && ! target.hasAttribute( 'tabindex' ) ) {
+				target.setAttribute( 'tabindex', '-1' );
+			}
+		}
+		if ( target ) {
+			target.focus();
+		}
+	}
+
+	/**
+	 * Fade a deleted post's card out, then take it out of the DOM.
+	 *
+	 * @param {Element} card The card to remove.
+	 */
+	function removeCard( card ) {
+		card.style.transition = 'opacity 200ms ease';
+		card.style.opacity = '0';
+		setTimeout( function () {
+			card.remove();
+		}, 210 );
 	}
 
 	if ( document.readyState === 'loading' ) {

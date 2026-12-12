@@ -122,6 +122,56 @@ final class LikeDedupeTest extends TestCase {
 		$this->assertTrue( $this->rest->anonymous_like_already_exists( 123, '', '203.0.113.5' ) );
 	}
 
+	/**
+	 * SEC-01 (2026-12-11 audit): an IPv6 client rotating inside its /64 must
+	 * map to one dedupe and rate-limit subject.
+	 */
+	public function test_ipv6_addresses_in_one_64_share_a_subject(): void {
+		$this->assertSame( '2001:db8:1:2::/64', QuickPostr_Rest::like_ip_subject( '2001:db8:1:2::1' ) );
+		$this->assertSame(
+			QuickPostr_Rest::like_ip_subject( '2001:db8:1:2::1' ),
+			QuickPostr_Rest::like_ip_subject( '2001:db8:1:2:ffff:ffff:ffff:fffe' )
+		);
+	}
+
+	public function test_ipv6_addresses_in_different_64s_differ(): void {
+		$this->assertNotSame(
+			QuickPostr_Rest::like_ip_subject( '2001:db8:1:2::1' ),
+			QuickPostr_Rest::like_ip_subject( '2001:db8:1:3::1' )
+		);
+	}
+
+	public function test_ipv4_stays_exact(): void {
+		$this->assertSame( '203.0.113.5', QuickPostr_Rest::like_ip_subject( '203.0.113.5' ) );
+		$this->assertNotSame(
+			QuickPostr_Rest::like_ip_subject( '203.0.113.5' ),
+			QuickPostr_Rest::like_ip_subject( '203.0.113.6' )
+		);
+	}
+
+	public function test_ipv4_mapped_ipv6_is_its_ipv4_address(): void {
+		$this->assertSame( '203.0.113.5', QuickPostr_Rest::like_ip_subject( '::ffff:203.0.113.5' ) );
+	}
+
+	public function test_non_ip_input_is_returned_unchanged(): void {
+		$this->assertSame( 'not-an-ip', QuickPostr_Rest::like_ip_subject( 'not-an-ip' ) );
+	}
+
+	public function test_ipv6_dedupe_query_hashes_the_64(): void {
+		Functions\expect( 'get_comments' )
+			->once()
+			->with(
+				\Mockery::on(
+					static function ( $args ) {
+						return 'hashed:' . md5( 'quickpostr_like_ip|2001:db8:1:2::/64' ) === $args['meta_value'];
+					}
+				)
+			)
+			->andReturn( array() );
+
+		$this->assertFalse( $this->rest->anonymous_like_exists_by_ip( 123, '2001:db8:1:2:aaaa::9' ) );
+	}
+
 	public function test_query_is_scoped_to_anonymous_like_for_post_and_ip(): void {
 		Functions\expect( 'get_comments' )
 			->once()

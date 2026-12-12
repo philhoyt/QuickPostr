@@ -27,12 +27,12 @@ if ( ! $quickpostr_post_id ) {
 	return;
 }
 
-// Only render for QuickPostr posts.
-if ( ! has_term( 'app', 'quickpostr_source', $quickpostr_post_id ) ) {
+// The menu acts on posts written through the composer, which carry the
+// `app` source term; it stays off every other post.
+if ( ! has_term( QuickPostr::APP_TERM, QuickPostr::SOURCE_TAXONOMY, $quickpostr_post_id ) ) {
 	return;
 }
 
-// Plugin setting gate.
 $qp_settings = QuickPostr_Settings::get();
 if ( empty( $qp_settings['front_end_edit'] ) ) {
 	return;
@@ -41,22 +41,26 @@ if ( empty( $qp_settings['front_end_edit'] ) ) {
 $qp_can_edit   = current_user_can( 'edit_post', $quickpostr_post_id );
 $qp_can_delete = current_user_can( 'delete_post', $quickpostr_post_id );
 
-// Render nothing if the user has neither capability.
 if ( ! $qp_can_edit && ! $qp_can_delete ) {
 	return;
 }
 
-// Inline config for the Delete action (Edit is a plain link to the WP editor).
-wp_add_inline_script(
-	'quickpostr-post-actions-view',
-	'window.quickpostrPostActions = ' . wp_json_encode(
-		array(
-			'restUrl' => rest_url(),
-			'nonce'   => wp_create_nonce( 'wp_rest' ),
-		)
-	) . ';',
-	'before'
-);
+// Config for the Delete action (Edit is a plain link to the WP editor),
+// printed once per page however many posts a Query Loop renders.
+static $qp_post_actions_config_added = false;
+if ( ! $qp_post_actions_config_added ) {
+	wp_add_inline_script(
+		'quickpostr-post-actions-view',
+		'window.quickpostrPostActions = ' . wp_json_encode(
+			array(
+				'restUrl' => rest_url(),
+				'nonce'   => wp_create_nonce( 'wp_rest' ),
+			)
+		) . ';',
+		'before'
+	);
+	$qp_post_actions_config_added = true;
+}
 
 $qp_wrapper_attributes = get_block_wrapper_attributes(
 	array(

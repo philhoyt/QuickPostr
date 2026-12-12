@@ -16,7 +16,12 @@
  * so no offset may ever be appended.
  */
 
+import { gmdateI18n } from '@wordpress/date';
+
 const config = window.quickpostrConfig ?? {};
+
+/** PHP date format of auto titles; render.php sends the translated one. */
+const TITLE_DATE_FORMAT = config.titleDateFormat ?? 'M j, Y';
 
 /** Core treats a date less than this far ahead as "now" and publishes it. */
 const SCHEDULE_THRESHOLD_MS = 60 * 1000;
@@ -224,7 +229,7 @@ export function formatForDisplay( local ) {
 }
 
 /**
- * Render a date for the auto-title label, matching PHP's 'M j, Y' format.
+ * Render a date for the auto-title label in the format and locale PHP uses.
  *
  * PHP builds the fallback title from the post's own date, so a backdated post
  * is labelled with the backdate. Passing the composer's chosen date here keeps
@@ -239,10 +244,6 @@ export function titleDateString( local ) {
 		return '';
 	}
 
-	return new Intl.DateTimeFormat( 'en-US', {
-		month: 'short',
-		day: 'numeric',
-		year: 'numeric',
-		timeZone: 'UTC',
-	} ).format( new Date( ms ) );
+	// ms holds the site's wall time as if it were UTC, so format it as UTC.
+	return gmdateI18n( TITLE_DATE_FORMAT, new Date( ms ) );
 }

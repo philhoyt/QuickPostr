@@ -37,13 +37,27 @@ class QuickPostr_Manifest {
 	const CLEANUP_HOOK = 'quickpostr_cleanup_pending_shares';
 
 	/**
+	 * Query var for each PWA route, set by the rewrite rules.
+	 */
+	const QUERY_VARS = array(
+		'manifest' => 'quickpostr_manifest',
+		'sw'       => 'quickpostr_sw',
+		'share'    => 'quickpostr_share',
+	);
+
+	/**
+	 * Path of the share-target receiver.
+	 */
+	const SHARE_PATH = '/quickpostr-share/';
+
+	/**
 	 * Register hooks.
 	 */
 	public function init(): void {
 		add_action( 'init', array( $this, 'register_rewrite_rules' ) );
 		add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
 		add_filter( 'redirect_canonical', array( $this, 'skip_canonical_redirect' ) );
-		add_action( 'template_redirect', array( $this, 'maybe_serve_route' ) );
+		add_action( 'parse_request', array( $this, 'maybe_serve_route' ) );
 		add_action( 'wp_head', array( $this, 'print_manifest_link' ) );
 		add_action( 'wp_after_insert_post', array( $this, 'claim_shared_uploads' ), 10, 2 );
 		add_action( self::CLEANUP_HOOK, array( $this, 'cleanup_pending_shares' ) );
@@ -69,9 +83,9 @@ class QuickPostr_Manifest {
 	 * endpoint. Public so the activation hook can register them before flushing.
 	 */
 	public function register_rewrite_rules(): void {
-		add_rewrite_rule( '^quickpostr-manifest\.json$', 'index.php?quickpostr_manifest=1', 'top' );
-		add_rewrite_rule( '^quickpostr-sw\.js$', 'index.php?quickpostr_sw=1', 'top' );
-		add_rewrite_rule( '^quickpostr-share/?$', 'index.php?quickpostr_share=1', 'top' );
+		add_rewrite_rule( '^quickpostr-manifest\.json$', 'index.php?' . self::QUERY_VARS['manifest'] . '=1', 'top' );
+		add_rewrite_rule( '^quickpostr-sw\.js$', 'index.php?' . self::QUERY_VARS['sw'] . '=1', 'top' );
+		add_rewrite_rule( '^quickpostr-share/?$', 'index.php?' . self::QUERY_VARS['share'] . '=1', 'top' );
 	}
 
 	/**
@@ -97,10 +111,7 @@ class QuickPostr_Manifest {
 	 * @return array
 	 */
 	public function register_query_vars( array $vars ): array {
-		$vars[] = 'quickpostr_manifest';
-		$vars[] = 'quickpostr_sw';
-		$vars[] = 'quickpostr_share';
-		return $vars;
+		return array_merge( $vars, array_values( self::QUERY_VARS ) );
 	}
 
 	/**
@@ -116,7 +127,7 @@ class QuickPostr_Manifest {
 	 * @return string|false False for the plugin's routes, the URL otherwise.
 	 */
 	public function skip_canonical_redirect( $redirect_url ) {
-		foreach ( array( 'quickpostr_manifest', 'quickpostr_sw', 'quickpostr_share' ) as $var ) {
+		foreach ( self::QUERY_VARS as $var ) {
 			if ( get_query_var( $var ) ) {
 				return false;
 			}
@@ -127,16 +138,24 @@ class QuickPostr_Manifest {
 
 	/**
 	 * Dispatch the matched PWA route, if any. Each handler sends its own
-	 * response and exits, so nothing falls through to template loading.
+	 * response and exits.
+	 *
+	 * Runs on parse_request, straight after the rewrite rules match. WP_Query
+	 * ignores these query vars, so waiting for template_redirect ran the full
+	 * home-page main query only to discard it. Exiting here also means core's
+	 * canonical redirect never sees these routes; skip_canonical_redirect()
+	 * stays as a guard should anything serve them later in the request.
+	 *
+	 * @param \WP $wp The request being parsed.
 	 */
-	public function maybe_serve_route(): void {
-		if ( get_query_var( 'quickpostr_manifest' ) ) {
+	public function maybe_serve_route( \WP $wp ): void {
+		if ( ! empty( $wp->query_vars[ self::QUERY_VARS['manifest'] ] ) ) {
 			$this->serve_manifest();
 		}
-		if ( get_query_var( 'quickpostr_sw' ) ) {
+		if ( ! empty( $wp->query_vars[ self::QUERY_VARS['sw'] ] ) ) {
 			$this->serve_service_worker();
 		}
-		if ( get_query_var( 'quickpostr_share' ) ) {
+		if ( ! empty( $wp->query_vars[ self::QUERY_VARS['share'] ] ) ) {
 			$this->handle_share();
 		}
 	}
@@ -178,7 +197,7 @@ class QuickPostr_Manifest {
 			'display'      => 'standalone',
 			'icons'        => $icons,
 			'share_target' => array(
-				'action'  => home_url( '/quickpostr-share/' ),
+				'action'  => home_url( self::SHARE_PATH ),
 				'method'  => 'POST',
 				'enctype' => 'multipart/form-data',
 				'params'  => array(
@@ -253,7 +272,7 @@ class QuickPostr_Manifest {
 	 * limited. See is_cross_site_request() for why these checks are safe here.
 	 */
 	private function handle_share(): void {
-		$share_url = home_url( '/quickpostr-share/' );
+		$share_url = home_url( self::SHARE_PATH );
 
 		if ( ! is_user_logged_in() ) {
 			wp_safe_redirect( wp_login_url( $share_url ) );
@@ -328,13 +347,19 @@ class QuickPostr_Manifest {
 	 * check, so this cannot break a real share.
 	 *
 	 * The second check reads Origin, else Referer, which browsers have sent
-	 * for far longer than Fetch Metadata: when one is present its host must be
-	 * this site's. A share-sheet launch carries neither or a same-origin one.
+	 * for far longer than Fetch Metadata: when one is present its scheme, host
+	 * and port must be this site's. A share-sheet launch carries neither or a
+	 * same-origin one. An opaque origin (the literal "null": sandboxed frames,
+	 * data: URLs) is accepted only when Fetch Metadata already vouched for the
+	 * request; without it, "null" is exactly what a sandboxed attacker frame
+	 * would send.
 	 *
 	 * @return bool
 	 */
 	private function is_cross_site_request(): bool {
-		if ( ! empty( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) {
+		$has_fetch_metadata = ! empty( $_SERVER['HTTP_SEC_FETCH_SITE'] );
+
+		if ( $has_fetch_metadata ) {
 			$site = sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) );
 
 			if ( ! in_array( $site, array( 'none', 'same-origin' ), true ) ) {
@@ -349,19 +374,42 @@ class QuickPostr_Manifest {
 			$source = sanitize_text_field( wp_unslash( $_SERVER['HTTP_REFERER'] ) );
 		}
 
-		// Browsers send the literal string "null" for opaque origins.
-		if ( '' === $source || 'null' === $source ) {
+		if ( '' === $source ) {
 			return false;
 		}
 
-		$source_host = wp_parse_url( $source, PHP_URL_HOST );
-		$home_host   = wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( 'null' === $source ) {
+			return ! $has_fetch_metadata;
+		}
 
-		if ( ! is_string( $source_host ) || ! is_string( $home_host ) ) {
+		$source_origin = self::origin_of( $source );
+		$home_origin   = self::origin_of( home_url() );
+
+		if ( null === $source_origin || null === $home_origin ) {
 			return false;
 		}
 
-		return strtolower( $source_host ) !== strtolower( $home_host );
+		return $source_origin !== $home_origin;
+	}
+
+	/**
+	 * The scheme://host:port of a URL, lower-cased, with the default port
+	 * filled in, or null when the URL has no host.
+	 *
+	 * @param string $url URL.
+	 * @return string|null
+	 */
+	private static function origin_of( string $url ): ?string {
+		$parts = wp_parse_url( $url );
+
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return null;
+		}
+
+		$scheme = strtolower( $parts['scheme'] ?? 'http' );
+		$port   = $parts['port'] ?? ( 'https' === $scheme ? 443 : 80 );
+
+		return $scheme . '://' . strtolower( $parts['host'] ) . ':' . $port;
 	}
 
 	/**
@@ -384,20 +432,8 @@ class QuickPostr_Manifest {
 		 * @param int $limit Maximum shares per hour.
 		 */
 		$limit = (int) apply_filters( 'quickpostr_share_rate_limit', 30 );
-		if ( $limit <= 0 ) {
-			return false;
-		}
 
-		$key   = 'quickpostr_share_rate_' . $user_id;
-		$count = (int) get_transient( $key );
-
-		if ( $count >= $limit ) {
-			return true;
-		}
-
-		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
-
-		return false;
+		return QuickPostr_Rate_Limit::exceeded( 'quickpostr_share_rate_' . $user_id, $limit, HOUR_IN_SECONDS );
 	}
 
 	/**
@@ -457,12 +493,17 @@ class QuickPostr_Manifest {
 	 * a backlog cannot outgrow the sweep (the rate limit alone allows far more
 	 * than 50 shares a day) while a single run stays bounded.
 	 *
-	 * @param int $ttl Optional. Seconds an unclaimed upload may live. Defaults
-	 *                 to the filtered TTL; uninstall passes 0 to sweep all.
+	 * @param int $ttl         Optional. Seconds an unclaimed upload may live.
+	 *                         Defaults to the filtered TTL; uninstall passes 0
+	 *                         to sweep all.
+	 * @param int $time_budget Optional. Seconds the sweep may run. Uninstall
+	 *                         passes 0 for no limit, because it deletes the
+	 *                         pending flag afterwards and anything left behind
+	 *                         could never be found again.
 	 */
-	public function cleanup_pending_shares( int $ttl = -1 ): void {
+	public function cleanup_pending_shares( int $ttl = -1, int $time_budget = 20 ): void {
 		$cutoff   = time() - ( $ttl >= 0 ? $ttl : $this->pending_ttl() );
-		$deadline = microtime( true ) + 20;
+		$deadline = $time_budget > 0 ? microtime( true ) + $time_budget : INF;
 		$batch    = 50;
 
 		do {

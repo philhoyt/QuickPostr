@@ -28,6 +28,27 @@ class QuickPostr_Rest {
 	const LIKE_IP_META = '_quickpostr_like_ip';
 
 	/**
+	 * Comment type of a like. Likes are stored as comments.
+	 */
+	const LIKE_COMMENT_TYPE = 'quickpostr_like';
+
+	/**
+	 * GeoTagr post meta key for each location property. The legacy proxy's
+	 * flat params are these property names prefixed with `geo_`.
+	 */
+	const GEO_FIELDS = array(
+		'lat'     => '_geo_tagr_lat',
+		'lng'     => '_geo_tagr_lng',
+		'place'   => '_geo_tagr_place',
+		'address' => '_geo_tagr_address',
+	);
+
+	/**
+	 * Location properties stored as numbers; the rest are text.
+	 */
+	const GEO_NUMERIC_FIELDS = array( 'lat', 'lng' );
+
+	/**
 	 * Post meta key caching the approved like count.
 	 *
 	 * Likes are comments, and counting them per post on every render was an
@@ -36,6 +57,12 @@ class QuickPostr_Rest {
 	 * predate the key.
 	 */
 	const LIKE_COUNT_META = '_quickpostr_like_count';
+
+	/**
+	 * Seconds an anonymous like holds its per-client lock before another
+	 * request may take it over, should the holder die mid-request.
+	 */
+	const LIKE_LOCK_TTL = 10;
 
 	/**
 	 * Per-request cache of the current user's like comment IDs, keyed by post
@@ -56,6 +83,35 @@ class QuickPostr_Rest {
 		add_filter( 'the_posts', array( $this, 'prime_user_likes' ), 10, 1 );
 		add_action( 'deleted_comment', array( $this, 'refresh_like_count_for_comment' ), 10, 2 );
 		add_action( 'transition_comment_status', array( $this, 'refresh_like_count_on_status_change' ), 10, 3 );
+		add_action( 'deleted_user', array( $this, 'delete_user_likes' ), 10, 1 );
+	}
+
+	/**
+	 * Delete a deleted account's likes.
+	 *
+	 * Logged-in likes copy the account's name and email into wp_comments so
+	 * core's privacy tools can find them. Without this, that copy outlived the
+	 * account. Each deletion refreshes the post's cached count through the
+	 * deleted_comment hook.
+	 *
+	 * @param int $user_id The deleted user's ID.
+	 */
+	public function delete_user_likes( int $user_id ): void {
+		do {
+			$comment_ids = get_comments(
+				array(
+					'user_id' => $user_id,
+					'type'    => self::LIKE_COMMENT_TYPE,
+					'status'  => 'any',
+					'fields'  => 'ids',
+					'number'  => 100,
+				)
+			);
+
+			foreach ( $comment_ids as $comment_id ) {
+				wp_delete_comment( (int) $comment_id, true );
+			}
+		} while ( ! empty( $comment_ids ) );
 	}
 
 	/**
@@ -117,15 +173,36 @@ class QuickPostr_Rest {
 	 * @return array
 	 */
 	public static function geo_schema(): array {
+		$properties = array();
+		foreach ( array_keys( self::GEO_FIELDS ) as $field ) {
+			$properties[ $field ] = array( 'type' => self::geo_type( $field ) );
+		}
+
 		return array(
 			'type'       => 'object',
-			'properties' => array(
-				'lat'     => array( 'type' => 'number' ),
-				'lng'     => array( 'type' => 'number' ),
-				'place'   => array( 'type' => 'string' ),
-				'address' => array( 'type' => 'string' ),
-			),
+			'properties' => $properties,
 		);
+	}
+
+	/**
+	 * JSON schema type of a location property.
+	 *
+	 * @param string $field A GEO_FIELDS key.
+	 * @return string 'number' or 'string'.
+	 */
+	private static function geo_type( string $field ): string {
+		return in_array( $field, self::GEO_NUMERIC_FIELDS, true ) ? 'number' : 'string';
+	}
+
+	/**
+	 * Sanitize one location property for storage.
+	 *
+	 * @param string $field A GEO_FIELDS key.
+	 * @param mixed  $value Submitted value.
+	 * @return float|string
+	 */
+	private static function sanitize_geo_value( string $field, mixed $value ): float|string {
+		return 'number' === self::geo_type( $field ) ? (float) $value : sanitize_text_field( $value );
 	}
 
 	/**
@@ -153,15 +230,12 @@ class QuickPostr_Rest {
 			return;
 		}
 
-		$geo_map = array(
-			'_geo_tagr_lat'     => isset( $value['lat'] ) ? (float) $value['lat'] : null,
-			'_geo_tagr_lng'     => isset( $value['lng'] ) ? (float) $value['lng'] : null,
-			'_geo_tagr_place'   => isset( $value['place'] ) ? sanitize_text_field( $value['place'] ) : null,
-			'_geo_tagr_address' => isset( $value['address'] ) ? sanitize_text_field( $value['address'] ) : null,
-		);
-
-		foreach ( $geo_map as $meta_key => $meta_value ) {
-			if ( null !== $meta_value && '' !== $meta_value ) {
+		foreach ( self::GEO_FIELDS as $field => $meta_key ) {
+			if ( ! isset( $value[ $field ] ) ) {
+				continue;
+			}
+			$meta_value = self::sanitize_geo_value( $field, $value[ $field ] );
+			if ( '' !== $meta_value ) {
 				update_post_meta( $post->ID, $meta_key, $meta_value );
 			}
 		}
@@ -224,12 +298,47 @@ class QuickPostr_Rest {
 			)
 		);
 
-		// No 'default' on any core field: WP_REST_Request::get_parameter_order()
-		// ends with 'defaults', so a declared default makes get_param() return a
-		// value the client never sent. Forwarding that to core turns a partial
-		// update into a destructive one -- a PUT carrying only { content } would
-		// wipe the post's tags and categories and force it to publish.
-		$geo_args = array(
+		register_rest_route(
+			self::NAMESPACE,
+			'/posts',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'create_post_with_geo' ),
+				'permission_callback' => array( $this, 'check_permission' ),
+				'args'                => self::legacy_post_args(),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/posts/(?P<id>\d+)',
+			array(
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => array( $this, 'update_post_with_geo' ),
+				'permission_callback' => array( $this, 'check_permission' ),
+				'args'                => array_merge(
+					self::legacy_post_args(),
+					array( 'id' => self::id_arg() )
+				),
+			)
+		);
+
+		$this->register_like_routes();
+	}
+
+	/**
+	 * Arguments of the deprecated /quickpostr/v1/posts proxy routes.
+	 *
+	 * No 'default' on any core field: WP_REST_Request::get_parameter_order()
+	 * ends with 'defaults', so a declared default makes get_param() return a
+	 * value the client never sent. Forwarding that to core turns a partial
+	 * update into a destructive one -- a PUT carrying only { content } would
+	 * wipe the post's tags and categories and force it to publish.
+	 *
+	 * @return array
+	 */
+	private static function legacy_post_args(): array {
+		$args = array(
 			'title'                 => array(
 				'type' => 'string',
 			),
@@ -265,57 +374,28 @@ class QuickPostr_Rest {
 				'type'              => 'string',
 				'sanitize_callback' => 'sanitize_text_field',
 			),
-			'geo_lat'               => array(
-				'type'              => 'number',
-				'sanitize_callback' => fn( $v ) => (float) $v,
-			),
-			'geo_lng'               => array(
-				'type'              => 'number',
-				'sanitize_callback' => fn( $v ) => (float) $v,
-			),
-			'geo_place'             => array(
-				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
-			),
-			'geo_address'           => array(
-				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
-			),
 		);
 
-		register_rest_route(
-			self::NAMESPACE,
-			'/posts',
-			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'create_post_with_geo' ),
-				'permission_callback' => array( $this, 'check_permission' ),
-				'args'                => $geo_args,
-			)
-		);
+		foreach ( array_keys( self::GEO_FIELDS ) as $field ) {
+			$args[ 'geo_' . $field ] = array(
+				'type'              => self::geo_type( $field ),
+				'sanitize_callback' => static fn( $value ) => self::sanitize_geo_value( $field, $value ),
+			);
+		}
 
-		register_rest_route(
-			self::NAMESPACE,
-			'/posts/(?P<id>\d+)',
-			array(
-				'methods'             => WP_REST_Server::EDITABLE,
-				'callback'            => array( $this, 'update_post_with_geo' ),
-				'permission_callback' => array( $this, 'check_permission' ),
-				'args'                => array_merge(
-					$geo_args,
-					array(
-						'id' => array(
-							'validate_callback' => function ( $value ) {
-								return is_numeric( $value );
-							},
-							'sanitize_callback' => 'absint',
-						),
-					)
-				),
-			)
-		);
+		return $args;
+	}
 
-		$this->register_like_routes();
+	/**
+	 * A numeric post ID path argument.
+	 *
+	 * @return array
+	 */
+	private static function id_arg(): array {
+		return array(
+			'validate_callback' => static fn( $value ) => is_numeric( $value ),
+			'sanitize_callback' => 'absint',
+		);
 	}
 
 	/**
@@ -334,12 +414,10 @@ class QuickPostr_Rest {
 	private function map_legacy_params( \WP_REST_Request $request ): array {
 		$mapped = array();
 
-		$geo = array(
-			'lat'     => $request->get_param( 'geo_lat' ),
-			'lng'     => $request->get_param( 'geo_lng' ),
-			'place'   => $request->get_param( 'geo_place' ),
-			'address' => $request->get_param( 'geo_address' ),
-		);
+		$geo = array();
+		foreach ( array_keys( self::GEO_FIELDS ) as $field ) {
+			$geo[ $field ] = $request->get_param( 'geo_' . $field );
+		}
 		$geo = array_filter(
 			$geo,
 			static function ( $value ) {
@@ -386,8 +464,10 @@ class QuickPostr_Rest {
 			$this->map_legacy_params( $request )
 		);
 
-		unset( $params['id'], $params['geo_lat'], $params['geo_lng'], $params['geo_place'], $params['geo_address'] );
-		unset( $params['videomuxr_playback_id'], $params['videomuxr_asset_id'] );
+		unset( $params['id'], $params['videomuxr_playback_id'], $params['videomuxr_asset_id'] );
+		foreach ( array_keys( self::GEO_FIELDS ) as $field ) {
+			unset( $params[ 'geo_' . $field ] );
+		}
 
 		foreach ( $params as $key => $value ) {
 			$inner->set_param( $key, $value );
@@ -429,10 +509,9 @@ class QuickPostr_Rest {
 	/**
 	 * Register the like toggle route.
 	 *
-	 * Public endpoint — `permission_callback` is `__return_true` on purpose:
-	 * anonymous visitors are allowed to like, so there is no capability to
-	 * check. Auth is handled inside toggle_like so both logged-in users (toggle)
-	 * and anonymous visitors (name + email, one-way) can like. The anonymous
+	 * Public endpoint: check_like_permission() admits anyone, logged in or
+	 * not, but only for a publicly viewable post. toggle_like() then lets
+	 * logged-in users toggle and anonymous visitors (name + email) like once. The anonymous
 	 * path is bounded by per-post dedupe (email and IP hash), a per-IP rate
 	 * limit, and length caps on the submitted fields.
 	 */
@@ -443,14 +522,9 @@ class QuickPostr_Rest {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'toggle_like' ),
-				'permission_callback' => '__return_true',
+				'permission_callback' => array( $this, 'check_like_permission' ),
 				'args'                => array(
-					'id'    => array(
-						'validate_callback' => function ( $value ) {
-							return is_numeric( $value );
-						},
-						'sanitize_callback' => 'absint',
-					),
+					'id'    => self::id_arg(),
 					// A custom sanitize_callback replaces core's schema handling
 					// for the arg, so maxLength is only enforced when the schema
 					// validator is named explicitly.
@@ -474,6 +548,31 @@ class QuickPostr_Rest {
 	}
 
 	/**
+	 * Permission for the like route: anyone, on a publicly viewable post.
+	 *
+	 * Anonymous visitors may like, so there is no capability to check. The
+	 * post is judged on public visibility, not post_status alone: a `publish`
+	 * object of a non-public post type must look exactly like a missing one,
+	 * otherwise this unauthenticated route enumerates them.
+	 *
+	 * @param \WP_REST_Request $request The REST request.
+	 * @return true|\WP_Error True, or a 404 for a missing or non-public post.
+	 */
+	public function check_like_permission( \WP_REST_Request $request ): bool|\WP_Error {
+		$post = get_post( absint( $request->get_param( 'id' ) ) );
+
+		if ( ! $post || ! is_post_publicly_viewable( $post ) ) {
+			return new \WP_Error(
+				'rest_post_not_found',
+				esc_html__( 'Post not found.', 'quickpostr' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		return true;
+	}
+
+	/**
 	 * Toggle or create a like-comment for the current user or visitor.
 	 *
 	 * Logged-in users: toggle (create or delete). Anonymous visitors: create
@@ -485,110 +584,13 @@ class QuickPostr_Rest {
 	 */
 	public function toggle_like( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$post_id = absint( $request->get_param( 'id' ) );
-		$post    = get_post( $post_id );
 
-		// Judged on public visibility, not post_status alone: a `publish`
-		// object of a non-public post type must look exactly like a missing
-		// one, otherwise this unauthenticated route enumerates them.
-		if ( ! $post || ! is_post_publicly_viewable( $post ) ) {
-			return new \WP_Error(
-				'rest_post_not_found',
-				esc_html__( 'Post not found.', 'quickpostr' ),
-				array( 'status' => 404 )
-			);
-		}
+		$liked = is_user_logged_in()
+			? $this->toggle_user_like( $post_id )
+			: $this->add_anonymous_like_from_request( $post_id, $request );
 
-		if ( is_user_logged_in() ) {
-			$user_id    = get_current_user_id();
-			$comment_id = $this->get_user_like_comment_id( $post_id, $user_id );
-
-			if ( $comment_id ) {
-				wp_delete_comment( $comment_id, true );
-				$liked = false;
-			} else {
-				$quickpostr_user = wp_get_current_user();
-
-				// comment_author_email is set so core's personal-data exporter
-				// and eraser, which select comments by email, reach this row.
-				wp_insert_comment(
-					array(
-						'comment_post_ID'      => $post_id,
-						'user_id'              => $user_id,
-						'comment_author'       => sanitize_text_field( $quickpostr_user->display_name ? $quickpostr_user->display_name : $quickpostr_user->user_login ),
-						'comment_author_email' => $quickpostr_user->user_email,
-						'comment_type'         => 'quickpostr_like',
-						'comment_content'      => $this->like_comment_content(),
-						'comment_approved'     => 1,
-					)
-				);
-				$liked = true;
-			}
-
-			self::$user_like_cache[ $user_id ][ $post_id ] = $liked ? $this->get_user_like_comment_id( $post_id, $user_id, true ) : false;
-		} else {
-			$name  = (string) $request->get_param( 'name' );
-			$email = (string) $request->get_param( 'email' );
-			$ip    = $this->get_request_ip();
-
-			if ( ! $name ) {
-				return new \WP_Error(
-					'rest_missing_name',
-					esc_html__( 'Name is required to like this post.', 'quickpostr' ),
-					array( 'status' => 400 )
-				);
-			}
-
-			// Without an address there is nothing to dedupe or rate limit on
-			// beyond an email the client chooses, so an anonymous like cannot
-			// be bounded. Effectively unreachable under a real web server.
-			if ( '' === $ip ) {
-				return new \WP_Error(
-					'rest_like_unavailable',
-					esc_html__( 'Likes are unavailable right now.', 'quickpostr' ),
-					array( 'status' => 403 )
-				);
-			}
-
-			if ( $this->like_rate_limit_exceeded( $ip ) ) {
-				return new \WP_Error(
-					'rest_like_rate_limited',
-					esc_html__( 'Too many likes. Please try again in a minute.', 'quickpostr' ),
-					array( 'status' => 429 )
-				);
-			}
-
-			$already_liked = $this->anonymous_like_already_exists( $post_id, $email, $ip );
-
-			if ( $already_liked ) {
-				return rest_ensure_response(
-					array(
-						'liked' => true,
-						'count' => $this->get_like_count( $post_id ),
-					)
-				);
-			}
-
-			// The raw IP is deliberately not stored. Dedupe only needs equality,
-			// so a salted hash serves the same purpose without retaining an
-			// identifier that would otherwise need exporting and erasing. The
-			// visitor's name lives only in comment_author, which core's eraser
-			// anonymises — it is not repeated in comment_content.
-			$comment_id = wp_insert_comment(
-				array(
-					'comment_post_ID'      => $post_id,
-					'comment_author'       => $name,
-					'comment_author_email' => $email,
-					'comment_type'         => 'quickpostr_like',
-					'comment_content'      => $this->like_comment_content(),
-					'comment_approved'     => 1,
-				)
-			);
-
-			if ( $comment_id ) {
-				update_comment_meta( (int) $comment_id, self::LIKE_IP_META, $this->hash_ip( $ip ) );
-			}
-
-			$liked = true;
+		if ( $liked instanceof \WP_Error ) {
+			return $liked;
 		}
 
 		return rest_ensure_response(
@@ -596,6 +598,159 @@ class QuickPostr_Rest {
 				'liked' => $liked,
 				'count' => $this->refresh_like_count( $post_id ),
 			)
+		);
+	}
+
+	/**
+	 * Like or unlike the post for the logged-in user.
+	 *
+	 * @param int $post_id The post ID.
+	 * @return bool|\WP_Error Whether the post is now liked.
+	 */
+	private function toggle_user_like( int $post_id ): bool|\WP_Error {
+		$user_id    = get_current_user_id();
+		$comment_id = $this->get_user_like_comment_id( $post_id, $user_id );
+
+		if ( $comment_id ) {
+			wp_delete_comment( $comment_id, true );
+			$liked = false;
+		} else {
+			$quickpostr_user = wp_get_current_user();
+
+			// comment_author_email is set so core's personal-data exporter
+			// and eraser, which select comments by email, reach this row.
+			$inserted = wp_insert_comment(
+				array(
+					'comment_post_ID'      => $post_id,
+					'user_id'              => $user_id,
+					'comment_author'       => sanitize_text_field( $quickpostr_user->display_name ? $quickpostr_user->display_name : $quickpostr_user->user_login ),
+					'comment_author_email' => $quickpostr_user->user_email,
+					'comment_type'         => self::LIKE_COMMENT_TYPE,
+					'comment_content'      => $this->like_comment_content(),
+					'comment_approved'     => 1,
+				)
+			);
+			if ( ! $inserted ) {
+				return $this->like_failed_error();
+			}
+			$liked = true;
+		}
+
+		self::$user_like_cache[ $user_id ][ $post_id ] = $liked ? $this->get_user_like_comment_id( $post_id, $user_id, true ) : false;
+
+		return $liked;
+	}
+
+	/**
+	 * Validate an anonymous like and record it under the client's lock.
+	 *
+	 * @param int              $post_id The post ID.
+	 * @param \WP_REST_Request $request The REST request.
+	 * @return true|\WP_Error True when the post is liked (now or already).
+	 */
+	private function add_anonymous_like_from_request( int $post_id, \WP_REST_Request $request ): bool|\WP_Error {
+		$name  = (string) $request->get_param( 'name' );
+		$email = (string) $request->get_param( 'email' );
+		$ip    = $this->get_request_ip();
+
+		if ( ! $name ) {
+			return new \WP_Error(
+				'rest_missing_name',
+				esc_html__( 'Name is required to like this post.', 'quickpostr' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		// Without an address there is nothing to dedupe or rate limit on
+		// beyond an email the client chooses, so an anonymous like cannot
+		// be bounded. Effectively unreachable under a real web server.
+		if ( '' === $ip ) {
+			return new \WP_Error(
+				'rest_like_unavailable',
+				esc_html__( 'Likes are unavailable right now.', 'quickpostr' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		// The rate limit and the dedupe are both read-then-write. Holding
+		// a per-subject lock for the rest of this branch serialises one
+		// client's requests, so parallel requests cannot all pass the
+		// checks before the first insert lands. A request that finds the
+		// lock taken is the parallel one and gets the rate-limit answer.
+		$lock = self::like_lock_name( $ip );
+		if ( ! QuickPostr_Lock::acquire( $lock, self::LIKE_LOCK_TTL ) ) {
+			return $this->like_rate_limited_error();
+		}
+
+		try {
+			return $this->add_anonymous_like( $post_id, $name, $email, $ip );
+		} finally {
+			QuickPostr_Lock::release( $lock );
+		}
+	}
+
+	/**
+	 * Record an anonymous like once the caller holds the subject's lock.
+	 *
+	 * @param int    $post_id The post being liked.
+	 * @param string $name    Visitor name.
+	 * @param string $email   Visitor email, may be empty.
+	 * @param string $ip      Originating IP address.
+	 * @return true|\WP_Error True when the post is liked (now or already).
+	 */
+	private function add_anonymous_like( int $post_id, string $name, string $email, string $ip ): bool|\WP_Error {
+		if ( $this->like_rate_limit_exceeded( $ip ) ) {
+			return $this->like_rate_limited_error();
+		}
+
+		if ( $this->anonymous_like_already_exists( $post_id, $email, $ip ) ) {
+			return true;
+		}
+
+		// The raw IP is deliberately not stored. Dedupe only needs equality,
+		// so a salted hash serves the same purpose without retaining an
+		// identifier that would otherwise need exporting and erasing. The
+		// visitor's name lives only in comment_author, which core's eraser
+		// anonymises — it is not repeated in comment_content. The hash goes in
+		// with the row (comment_meta) so no request sees the row without it.
+		$inserted = wp_insert_comment(
+			array(
+				'comment_post_ID'      => $post_id,
+				'comment_author'       => $name,
+				'comment_author_email' => $email,
+				'comment_type'         => self::LIKE_COMMENT_TYPE,
+				'comment_content'      => $this->like_comment_content(),
+				'comment_approved'     => 1,
+				'comment_meta'         => array( self::LIKE_IP_META => self::hash_ip( $ip ) ),
+			)
+		);
+
+		return $inserted ? true : $this->like_failed_error();
+	}
+
+	/**
+	 * The 500 answer when the like row could not be written.
+	 *
+	 * @return \WP_Error
+	 */
+	private function like_failed_error(): \WP_Error {
+		return new \WP_Error(
+			'rest_like_failed',
+			esc_html__( 'Your like could not be saved. Please try again.', 'quickpostr' ),
+			array( 'status' => 500 )
+		);
+	}
+
+	/**
+	 * The 429 answer for an exhausted or contended like allowance.
+	 *
+	 * @return \WP_Error
+	 */
+	private function like_rate_limited_error(): \WP_Error {
+		return new \WP_Error(
+			'rest_like_rate_limited',
+			esc_html__( 'Too many likes. Please try again in a minute.', 'quickpostr' ),
+			array( 'status' => 429 )
 		);
 	}
 
@@ -629,20 +784,8 @@ class QuickPostr_Rest {
 		 * @param int $limit Likes per minute. 0 disables the limit.
 		 */
 		$limit = (int) apply_filters( 'quickpostr_like_rate_limit', 20 );
-		if ( $limit <= 0 ) {
-			return false;
-		}
 
-		$key   = 'quickpostr_like_rate_' . md5( $this->hash_ip( $ip ) );
-		$count = (int) get_transient( $key );
-
-		if ( $count >= $limit ) {
-			return true;
-		}
-
-		set_transient( $key, $count + 1, MINUTE_IN_SECONDS );
-
-		return false;
+		return QuickPostr_Rate_Limit::exceeded( 'quickpostr_like_rate_' . md5( self::hash_ip( $ip ) ), $limit, MINUTE_IN_SECONDS );
 	}
 
 	/**
@@ -673,7 +816,7 @@ class QuickPostr_Rest {
 		$count = (int) get_comments(
 			array(
 				'post_id' => $post_id,
-				'type'    => 'quickpostr_like',
+				'type'    => self::LIKE_COMMENT_TYPE,
 				'status'  => 'approve',
 				'count'   => true,
 			)
@@ -696,7 +839,7 @@ class QuickPostr_Rest {
 			$comment = get_comment( $comment_id );
 		}
 
-		if ( ! $comment instanceof \WP_Comment || 'quickpostr_like' !== $comment->comment_type ) {
+		if ( ! $comment instanceof \WP_Comment || self::LIKE_COMMENT_TYPE !== $comment->comment_type ) {
 			return;
 		}
 
@@ -720,7 +863,7 @@ class QuickPostr_Rest {
 	 * @param \WP_Comment $comment    The comment.
 	 */
 	public function refresh_like_count_on_status_change( $new_status, $old_status, \WP_Comment $comment ): void {
-		if ( 'quickpostr_like' !== $comment->comment_type ) {
+		if ( self::LIKE_COMMENT_TYPE !== $comment->comment_type ) {
 			return;
 		}
 
@@ -736,11 +879,14 @@ class QuickPostr_Rest {
 	 * page instead of one per post. Only post IDs not already cached are
 	 * fetched.
 	 *
+	 * Skipped in wp-admin and REST requests, where no like block renders and
+	 * the query would be wasted.
+	 *
 	 * @param array $posts The query's posts (WP_Post objects or IDs).
 	 * @return array Unchanged.
 	 */
 	public function prime_user_likes( array $posts ): array {
-		if ( empty( $posts ) || ! is_user_logged_in() ) {
+		if ( empty( $posts ) || is_admin() || wp_is_serving_rest_request() || ! is_user_logged_in() ) {
 			return $posts;
 		}
 
@@ -766,7 +912,7 @@ class QuickPostr_Rest {
 			array(
 				'post__in' => $post_ids,
 				'user_id'  => $user_id,
-				'type'     => 'quickpostr_like',
+				'type'     => self::LIKE_COMMENT_TYPE,
 				'status'   => 'approve',
 				'number'   => count( $post_ids ),
 			)
@@ -799,7 +945,7 @@ class QuickPostr_Rest {
 			array(
 				'post_id' => $post_id,
 				'user_id' => $user_id,
-				'type'    => 'quickpostr_like',
+				'type'    => self::LIKE_COMMENT_TYPE,
 				'status'  => 'approve',
 				'number'  => 1,
 			)
@@ -849,7 +995,7 @@ class QuickPostr_Rest {
 			array(
 				'post_id'      => $post_id,
 				'author_email' => $email,
-				'type'         => 'quickpostr_like',
+				'type'         => self::LIKE_COMMENT_TYPE,
 				'status'       => 'approve',
 				'number'       => 1,
 			)
@@ -875,9 +1021,9 @@ class QuickPostr_Rest {
 			array(
 				'post_id'    => $post_id,
 				'meta_key'   => self::LIKE_IP_META,   // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- indexed meta key, single-row lookup bounded by number => 1.
-				'meta_value' => $this->hash_ip( $ip ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- exact match on a hash, not a LIKE.
+				'meta_value' => self::hash_ip( $ip ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- exact match on a hash, not a LIKE.
 				'user_id'    => 0,
-				'type'       => 'quickpostr_like',
+				'type'       => self::LIKE_COMMENT_TYPE,
 				'status'     => 'approve',
 				'number'     => 1,
 			)
@@ -894,11 +1040,49 @@ class QuickPostr_Rest {
 	 * point is that the plugin no longer retains an address it would otherwise
 	 * have to export and erase on request.
 	 *
+	 * The address is reduced to like_ip_subject() first, so every address in
+	 * one IPv6 /64 hashes the same.
+	 *
 	 * @param string $ip Raw IP address.
 	 * @return string
 	 */
-	private function hash_ip( string $ip ): string {
-		return wp_hash( 'quickpostr_like_ip|' . $ip );
+	private static function hash_ip( string $ip ): string {
+		return wp_hash( 'quickpostr_like_ip|' . self::like_ip_subject( $ip ) );
+	}
+
+	/**
+	 * Name of the lock serialising one client's anonymous likes.
+	 *
+	 * @param string $ip Raw IP address.
+	 * @return string
+	 */
+	public static function like_lock_name( string $ip ): string {
+		return 'like|' . self::hash_ip( $ip );
+	}
+
+	/**
+	 * Reduce an address to the block one client controls.
+	 *
+	 * IPv4 stays exact. An IPv6 client is normally given a whole /64 and can
+	 * use a new address inside it for every request, so keying the dedupe and
+	 * the rate limit on the full address let one client reset both at will.
+	 * IPv4-mapped IPv6 addresses are treated as the IPv4 address they carry.
+	 *
+	 * @param string $ip Raw IP address.
+	 * @return string The IPv4 address, the IPv6 /64 prefix in CIDR form, or the input unchanged when it is not an IP.
+	 */
+	public static function like_ip_subject( string $ip ): string {
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+			return $ip;
+		}
+
+		$packed = (string) inet_pton( $ip );
+
+		if ( str_repeat( "\0", 10 ) . "\xff\xff" === substr( $packed, 0, 12 ) ) {
+			return (string) inet_ntop( substr( $packed, 12 ) );
+		}
+
+		return inet_ntop( substr( $packed, 0, 8 ) . str_repeat( "\0", 8 ) ) . '/64';
 	}
 
 	/**
@@ -929,7 +1113,7 @@ class QuickPostr_Rest {
 		if ( ! is_user_logged_in() ) {
 			return new \WP_Error(
 				'rest_forbidden',
-				esc_html__( 'You must be logged in to access QuickPostr settings.', 'quickpostr' ),
+				esc_html__( 'You must be logged in to use QuickPostr.', 'quickpostr' ),
 				array( 'status' => 401 )
 			);
 		}
@@ -962,7 +1146,7 @@ class QuickPostr_Rest {
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- _quickpostr_post is an indexed flag on QuickPostr posts only.
 				'meta_query'             => array(
 					array(
-						'key'   => '_quickpostr_post',
+						'key'   => QuickPostr::POST_FLAG_META,
 						'value' => '1',
 					),
 				),

@@ -6,60 +6,19 @@ import {
 	useMemo,
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { createPost, uploadMedia } from './api.js';
-import { toRestDate, titleDateString } from './postDate.js';
+import { uploadMedia } from './api.js';
+import { titleDateString } from './postDate.js';
 import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
 import useBlobUrlCleanup from './hooks/useBlobUrlCleanup.js';
-import {
-	buildSinglePhotoContent,
-	escapeAttr,
-	resolveAlt,
-} from './photoContent.js';
-
-const config = window.quickpostrConfig ?? {};
-const MAX_BYTES = config.maxUploadSize ?? 10 * 1024 * 1024; // 10 MB fallback
+import useComposerSubmission from './hooks/useComposerSubmission.js';
+import { buildPhotoPost } from './photoContent.js';
+import MediaDropzone from './MediaDropzone.jsx';
+import PhotoStripItem from './PhotoStripItem.jsx';
+import { MAX_UPLOAD_BYTES } from './config.js';
 
 /**
- * Build serialized gallery block content as a core/gallery block with the
- * QuickPostr Slider block style. The output matches core/gallery save() for
- * WP 6.7+ (nested-images format) so the block editor validates cleanly.
- * @param {Array<{id: number, source_url: string, alt?: string}>} mediaItems
- * @param {string}                                                captionText
- * @return {string} Serialized gallery block markup.
- */
-function buildGalleryContent( mediaItems, captionText ) {
-	const innerBlocks = mediaItems
-		.map(
-			( m ) =>
-				`<!-- wp:image {"id":${ m.id },"sizeSlug":"large","linkDestination":"none"} -->\n` +
-				`<figure class="wp-block-image size-large"><img src="${
-					m.source_url
-				}" alt="${ escapeAttr(
-					resolveAlt( m.alt, captionText )
-				) }" class="wp-image-${ m.id }"/></figure>\n` +
-				`<!-- /wp:image -->`
-		)
-		.join( '\n' );
-
-	const gallery =
-		`<!-- wp:gallery {"linkTo":"none","imageCrop":false,"className":"is-style-quickpostr-slider"} -->\n` +
-		`<figure class="wp-block-gallery has-nested-images columns-default is-style-quickpostr-slider">` +
-		innerBlocks +
-		`</figure>\n` +
-		`<!-- /wp:gallery -->`;
-
-	if ( captionText.trim() ) {
-		return (
-			gallery +
-			`\n<!-- wp:paragraph --><p>${ captionText }</p><!-- /wp:paragraph -->`
-		);
-	}
-	return gallery;
-}
-
-/**
- * Validate a file: must be image/*, under MAX_BYTES.
+ * Validate a file: must be image/*, under MAX_UPLOAD_BYTES.
  * Returns an error string or null.
  * @param {File} f
  * @return {string|null} Error message, or null when the file is valid.
@@ -68,8 +27,8 @@ function validateImageFile( f ) {
 	if ( ! f.type.startsWith( 'image/' ) ) {
 		return __( 'Please select image files only.', 'quickpostr' );
 	}
-	if ( f.size > MAX_BYTES ) {
-		const mb = Math.round( MAX_BYTES / 1024 / 1024 );
+	if ( f.size > MAX_UPLOAD_BYTES ) {
+		const mb = Math.round( MAX_UPLOAD_BYTES / 1024 / 1024 );
 		return sprintf(
 			/* translators: %d: maximum file size in MB */
 			__( 'File too large — maximum size is %d MB.', 'quickpostr' ),
@@ -90,12 +49,12 @@ function validateImageFile( f ) {
  *   { file: File|null, preview: string, mediaId: number|null, sourceUrl: string|null, alt: string }
  *
  * Props:
- *   onSuccess    (wpPost, mediaUrl) => void
+ *   onSuccess    (wpPost) => void
  *   postDate     {string} — datetime-local value, '' for "now"
  *   initialPhoto {object|null} — a pre-loaded photo (e.g. a PWA-shared image),
- *                in the library-pick shape { file, preview, mediaId, sourceUrl }
+ *                in the library-pick shape { file, preview, mediaId, sourceUrl, alt }
  * @param {Object}                                                            root0
- * @param {(post: Object, mediaUrl: string) => void}                          root0.onSuccess
+ * @param {(post: Object) => void}                                            root0.onSuccess
  * @param {string}                                                            root0.postDate
  * @param {Object|null}                                                       root0.initialPhoto
  * @param {string}                                                            root0.title
@@ -112,22 +71,27 @@ export default function PhotoComposer( {
 	onStateChange,
 	collectExtensions,
 } ) {
-	// Unified per-photo state: { file, preview, mediaId, sourceUrl }
+	// Per-photo state; the shape is documented on the component above.
 	const [ photos, setPhotos ] = useState(
 		initialPhoto ? [ initialPhoto ] : []
 	);
 	const [ caption, setCaption ] = useState( '' );
-	const [ dragging, setDragging ] = useState( false );
 	const [ dragOverIndex, setDragOverIndex ] = useState( null );
-	const [ selectedTags, setSelectedTags ] = useState( [] );
-	const [ selectedCategories, setSelectedCategories ] = useState(
-		config.settings?.defaultCategory
-			? [ config.settings.defaultCategory ]
-			: []
-	);
-	const [ submitting, setSubmitting ] = useState( false );
-	const [ error, setError ] = useState( null );
-	const [ flash, setFlash ] = useState( false );
+	const {
+		submit,
+		submitting,
+		error,
+		setError,
+		flash,
+		submitLabel,
+		termProps,
+	} = useComposerSubmission( {
+		onSuccess,
+		postDate,
+		title,
+		onTitleChange,
+		collectExtensions,
+	} );
 
 	const fileInputRef = useRef( null );
 	const dragIndexRef = useRef( null );
@@ -140,7 +104,6 @@ export default function PhotoComposer( {
 	// focus unmounts in both cases.
 	const pendingFocus = useRef( null );
 	const altIdBase = useId();
-	const defaultStatus = config.settings?.defaultStatus ?? 'publish';
 
 	const autoTitle = generateTitle(
 		photos.length >= 2 ? 'gallery' : 'photo',
@@ -241,26 +204,10 @@ export default function PhotoComposer( {
 		);
 	}
 
-	function handleInputChange( e ) {
-		pickFiles( e.target.files );
-	}
-
-	function handleDrop( e ) {
-		e.preventDefault();
-		setDragging( false );
-		const imageFiles = Array.from( e.dataTransfer.files ).filter( ( f ) =>
-			f.type.startsWith( 'image/' )
+	function handleDropFiles( files ) {
+		pickFiles(
+			Array.from( files ).filter( ( f ) => f.type.startsWith( 'image/' ) )
 		);
-		pickFiles( imageFiles );
-	}
-
-	function handleDragOver( e ) {
-		e.preventDefault();
-		setDragging( true );
-	}
-
-	function handleDragLeave() {
-		setDragging( false );
 	}
 
 	function clearFiles() {
@@ -316,138 +263,21 @@ export default function PhotoComposer( {
 		} );
 	}
 
-	async function handleSubmit() {
+	function handleSubmit() {
 		if ( photos.length === 0 || submitting ) {
 			return;
 		}
 
-		const date = toRestDate( postDate );
-		setSubmitting( true );
-		setError( null );
-
-		try {
-			let wpPost;
-			const isGallery = photos.length >= 2;
-			const isFromFiles = photos.length > 0 && photos[ 0 ].file !== null;
-
-			if ( isGallery ) {
-				// Gallery: use uploaded files or already-uploaded library items.
-				const mediaItems = isFromFiles
-					? (
-							await Promise.all(
-								photos.map( ( p ) =>
-									uploadMedia(
-										p.file,
-										resolveAlt( p.alt, caption )
-									)
-								)
-							)
-						).map( ( m, i ) => ( {
-							id: m.id,
-							source_url: m.source_url,
-							alt: photos[ i ].alt,
-						} ) )
-					: photos.map( ( p ) => ( {
-							id: p.mediaId,
-							source_url: p.sourceUrl,
-							alt: p.alt,
-						} ) );
-
-				const baseFields = {
-					title: title.trim(),
-					content: buildGalleryContent( mediaItems, caption ),
-					status: defaultStatus,
-					format: 'gallery',
-					tags: selectedTags,
-					categories: selectedCategories,
-					meta: { _quickpostr_post: '1' },
-					...( collectExtensions?.() ?? {} ),
-					...( date ? { date } : {} ),
-				};
-				wpPost = await createPost( baseFields );
-
-				onSuccess?.(
-					wpPost,
-					mediaItems[ 0 ]?.source_url ?? photos[ 0 ]?.preview ?? ''
-				);
-			} else {
-				// Single image: upload the file or use the library item.
-				let mediaId, mediaUrl;
-
-				if ( isFromFiles ) {
-					const media = await uploadMedia(
-						photos[ 0 ].file,
-						resolveAlt( photos[ 0 ].alt, caption )
-					);
-					mediaId = media.id;
-					mediaUrl = media.source_url;
-				} else {
-					mediaId = photos[ 0 ].mediaId;
-					mediaUrl = photos[ 0 ].sourceUrl;
+		return submit( () => buildPhotoPost( photos, caption, uploadMedia ), {
+			onReset: () => {
+				setPhotos( [] ); // useBlobUrlCleanup revokes the blob URLs
+				if ( fileInputRef.current ) {
+					fileInputRef.current.value = '';
 				}
-
-				const baseFields = {
-					title: title.trim(),
-					content: buildSinglePhotoContent(
-						mediaId,
-						mediaUrl,
-						caption,
-						photos[ 0 ].alt
-					),
-					status: defaultStatus,
-					format: 'image',
-					tags: selectedTags,
-					categories: selectedCategories,
-					meta: { _quickpostr_post: '1' },
-					...( collectExtensions?.() ?? {} ),
-					...( date ? { date } : {} ),
-				};
-				wpPost = await createPost( baseFields );
-
-				onSuccess?.( wpPost, mediaUrl );
-			}
-
-			// Reset form.
-			setPhotos( [] ); // useBlobUrlCleanup revokes the blob URLs
-			if ( fileInputRef.current ) {
-				fileInputRef.current.value = '';
-			}
-			setCaption( '' );
-			onTitleChange?.( '' );
-			setSelectedTags( [] );
-			setSelectedCategories(
-				config.settings?.defaultCategory
-					? [ config.settings.defaultCategory ]
-					: []
-			);
-			setFlash( true );
-			setTimeout( () => setFlash( false ), 2500 );
-		} catch ( err ) {
-			setError(
-				err.message ??
-					__( 'Failed to publish. Please try again.', 'quickpostr' )
-			);
-		} finally {
-			setSubmitting( false );
-		}
+				setCaption( '' );
+			},
+		} );
 	}
-
-	// Mouse convenience only: the wrapper is not focusable, so the keyboard path
-	// is the real buttons inside. Clicks on those must not also reach here, or
-	// the file dialog would open twice.
-	function handleDropzoneClick( e ) {
-		if ( e.target.closest( 'button' ) ) {
-			return;
-		}
-		fileInputRef.current?.click();
-	}
-
-	const dropzoneClass = [
-		'qp-photo-dropzone',
-		dragging ? 'qp-photo-dropzone--active' : '',
-	]
-		.filter( Boolean )
-		.join( ' ' );
 
 	const showDropzone = photos.length === 0;
 	const showSinglePreview = photos.length === 1;
@@ -456,71 +286,31 @@ export default function PhotoComposer( {
 	return (
 		<div className="qp-photo-composer">
 			{ showDropzone && (
-				// eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- drop target with a mouse shortcut; the keyboard path is the buttons inside.
-				<div
-					className={ dropzoneClass }
-					onDrop={ handleDrop }
-					onDragOver={ handleDragOver }
-					onDragLeave={ handleDragLeave }
-					onClick={ handleDropzoneClick }
-				>
-					<svg
-						className="qp-photo-dropzone__icon"
-						aria-hidden="true"
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="1.5"
-					>
-						<rect
-							x="3"
-							y="3"
-							width="18"
-							height="18"
-							rx="3"
-							ry="3"
-						/>
-						<circle cx="8.5" cy="8.5" r="1.5" />
-						<polyline points="21 15 16 10 5 21" />
-					</svg>
-					<span className="qp-photo-dropzone__label">
-						{ __( 'Drop photos here,', 'quickpostr' ) }{ ' ' }
-						<button
-							type="button"
-							ref={ browseRef }
-							className="qp-photo-dropzone__browse"
-							onClick={ () => fileInputRef.current?.click() }
-						>
-							{ __( 'browse files', 'quickpostr' ) }
-						</button>
-						{ window.wp?.media && (
-							<>
-								{ __( ', or', 'quickpostr' ) }{ ' ' }
-								<button
-									type="button"
-									className="qp-photo-dropzone__library"
-									onClick={ openMediaLibrary }
-								>
-									{ __(
-										'choose from library',
-										'quickpostr'
-									) }
-								</button>
-							</>
-						) }
-					</span>
-					<input
-						ref={ fileInputRef }
-						type="file"
-						accept="image/*"
-						multiple
-						className="qp-photo-dropzone__input"
-						onChange={ handleInputChange }
-						aria-hidden="true"
-						tabIndex={ -1 }
-					/>
-				</div>
+				<MediaDropzone
+					kind="photo"
+					label={ __( 'Drop photos here,', 'quickpostr' ) }
+					icon={
+						<>
+							<rect
+								x="3"
+								y="3"
+								width="18"
+								height="18"
+								rx="3"
+								ry="3"
+							/>
+							<circle cx="8.5" cy="8.5" r="1.5" />
+							<polyline points="21 15 16 10 5 21" />
+						</>
+					}
+					accept="image/*"
+					multiple
+					fileInputRef={ fileInputRef }
+					browseRef={ browseRef }
+					onSelectFiles={ pickFiles }
+					onDropFiles={ handleDropFiles }
+					onOpenLibrary={ openMediaLibrary }
+				/>
 			) }
 
 			{ showSinglePreview && (
@@ -571,91 +361,31 @@ export default function PhotoComposer( {
 					tabIndex={ -1 }
 				>
 					{ photos.map( ( photo, i ) => (
-						<div
+						<PhotoStripItem
 							key={ photo.preview }
-							className={ [
-								'qp-photo-strip__item',
-								dragOverIndex === i
-									? 'qp-photo-strip__item--drag-over'
-									: '',
-							]
-								.filter( Boolean )
-								.join( ' ' ) }
-							onDragOver={ ( e ) => {
-								e.preventDefault();
-								setDragOverIndex( i );
-							} }
+							photo={ photo }
+							index={ i }
+							count={ photos.length }
+							isDragOver={ dragOverIndex === i }
+							disabled={ submitting }
+							onDragOver={ () => setDragOverIndex( i ) }
 							onDrop={ () => {
 								if ( dragIndexRef.current !== null ) {
 									movePhoto( dragIndexRef.current, i );
 								}
 								setDragOverIndex( null );
 							} }
-						>
-							<div className="qp-photo-strip__media">
-								{ /* The thumbnail is the drag handle, not the
-								   whole item, so the alt input below stays
-								   editable. */ }
-								<img
-									src={ photo.preview }
-									alt=""
-									className="qp-photo-strip__thumb"
-									draggable={ ! submitting }
-									onDragStart={ () => {
-										dragIndexRef.current = i;
-									} }
-									onDragEnd={ () => {
-										dragIndexRef.current = null;
-										setDragOverIndex( null );
-									} }
-								/>
-								{ i > 0 && (
-									<button
-										type="button"
-										ref={ setMoveRef( i, 'prev' ) }
-										className="qp-photo-strip__move qp-photo-strip__move--prev"
-										onClick={ () => movePhoto( i, i - 1 ) }
-										aria-label={ __(
-											'Move photo left',
-											'quickpostr'
-										) }
-										disabled={ submitting }
-									>
-										&#x2039;
-									</button>
-								) }
-								{ i < photos.length - 1 && (
-									<button
-										type="button"
-										ref={ setMoveRef( i, 'next' ) }
-										className="qp-photo-strip__move qp-photo-strip__move--next"
-										onClick={ () => movePhoto( i, i + 1 ) }
-										aria-label={ __(
-											'Move photo right',
-											'quickpostr'
-										) }
-										disabled={ submitting }
-									>
-										&#x203a;
-									</button>
-								) }
-							</div>
-							<input
-								type="text"
-								className="qp-photo-alt__input qp-photo-alt__input--strip"
-								value={ photo.alt ?? '' }
-								onChange={ ( e ) =>
-									setAlt( i, e.target.value )
-								}
-								placeholder={ __( 'Alt text', 'quickpostr' ) }
-								aria-label={ sprintf(
-									/* translators: %d: 1-based position of the photo in the gallery */
-									__( 'Alt text for photo %d', 'quickpostr' ),
-									i + 1
-								) }
-								disabled={ submitting }
-							/>
-						</div>
+							onDragStart={ () => {
+								dragIndexRef.current = i;
+							} }
+							onDragEnd={ () => {
+								dragIndexRef.current = null;
+								setDragOverIndex( null );
+							} }
+							onMove={ movePhoto }
+							setMoveRef={ setMoveRef }
+							onAltChange={ ( alt ) => setAlt( i, alt ) }
+						/>
 					) ) }
 					<button
 						type="button"
@@ -691,33 +421,17 @@ export default function PhotoComposer( {
 			) }
 
 			<footer className="qp-composer__actions">
-				{ photos.length > 0 && (
-					<TagInput
-						selectedTags={ selectedTags }
-						selectedCategories={ selectedCategories }
-						onTagsChange={ setSelectedTags }
-						onCategoriesChange={ setSelectedCategories }
-					/>
-				) }
+				{ photos.length > 0 && <TagInput { ...termProps } /> }
 				<button
 					className="qp-composer-submit"
 					onClick={ handleSubmit }
-					disabled={ photos.length === 0 || submitting }
-					aria-label={
-						submitting
-							? __( 'Publishing…', 'quickpostr' )
-							: __( 'Submit', 'quickpostr' )
-					}
+					disabled={ photos.length === 0 }
+					aria-disabled={ submitting }
 					type="button"
 				>
-					{ ( () => {
-						if ( submitting ) {
-							return __( 'Publishing…', 'quickpostr' );
-						}
-						return defaultStatus === 'draft'
-							? __( 'Save Draft', 'quickpostr' )
-							: __( 'Post', 'quickpostr' );
-					} )() }
+					{ submitting
+						? __( 'Publishing…', 'quickpostr' )
+						: submitLabel }
 				</button>
 			</footer>
 

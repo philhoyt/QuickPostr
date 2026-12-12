@@ -90,7 +90,7 @@ final class BlockRenderTest extends QuickPostrTestCase {
 
 		$this->assertStringContainsString( 'aria-haspopup="dialog"', $html );
 		$this->assertStringNotContainsString( 'aria-pressed', $html );
-		$this->assertStringContainsString( 'aria-label="Like this post"', $html );
+		$this->assertLikeNameIncludesTheCount( $html );
 	}
 
 	public function test_like_button_for_users_is_a_pressed_toggle_with_a_constant_name(): void {
@@ -100,8 +100,23 @@ final class BlockRenderTest extends QuickPostrTestCase {
 		$html = $this->render_for_post( 'like-post', $post_id );
 
 		$this->assertStringContainsString( 'aria-pressed="false"', $html );
-		$this->assertStringContainsString( 'aria-label="Like this post"', $html );
+		$this->assertLikeNameIncludesTheCount( $html );
 		$this->assertStringNotContainsString( 'Unlike', $html );
+	}
+
+	/**
+	 * A11Y-01 (2026-12-11 audit): an aria-label would replace the button
+	 * content, hiding the count from screen readers. The name comes from the
+	 * content instead: a hidden label, then the count.
+	 *
+	 * @param string $html Rendered like block.
+	 */
+	private function assertLikeNameIncludesTheCount( string $html ): void {
+		$this->assertStringNotContainsString( 'aria-label', $html );
+		$this->assertMatchesRegularExpression(
+			'#<span class="qp-like-post__label">Like this post</span>\s*<span class="qp-like-post__count">0</span>#',
+			$html
+		);
 	}
 
 	public function test_post_actions_render_nothing_when_front_end_edit_is_off(): void {

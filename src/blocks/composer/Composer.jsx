@@ -5,21 +5,29 @@ import TextComposer from './TextComposer.jsx';
 import PhotoComposer from './PhotoComposer.jsx';
 import VideoComposer from './VideoComposer.jsx';
 import LinkComposer from './LinkComposer.jsx';
+import ComposerIdentity from './ComposerIdentity.jsx';
+import ModeBar from './ModeBar.jsx';
+import ScheduledNotice from './ScheduledNotice.jsx';
 import DateChip from './components/DateChip.jsx';
 import { formatForDisplay } from './postDate.js';
 import TitleChip from './components/TitleChip.jsx';
 import usePwaShare from './usePwaShare.js';
 import useExtensions from './useExtensions.js';
+import useExtensionValues from './hooks/useExtensionValues.js';
 import ExtensionChips from './ExtensionChips.jsx';
 import ExtensionTray from './ExtensionTray.jsx';
-import {
-	collectExtensionFields,
-	resetValues,
-	seedValues,
-	valueFor,
-} from './extensions/collect.js';
+import { collectExtensionFields, valueFor } from './extensions/collect.js';
+import { config } from './config.js';
 
-const config = window.quickpostrConfig ?? {};
+/**
+ * The composer for each mode in modes.js.
+ */
+const COMPOSERS = {
+	status: TextComposer,
+	photo: PhotoComposer,
+	video: VideoComposer,
+	link: LinkComposer,
+};
 
 /**
  * Front-end composer root.
@@ -62,21 +70,10 @@ export default function Composer() {
 		setComposerState( next );
 	}, [] );
 
-	// Companion extensions. Their values live here, like the title and date,
-	// so a chip's state survives a mode switch and every composer can send it.
-	// Seeding runs in an effect because a companion may register after mount.
+	// Companion extensions and their values.
 	const extensions = useExtensions();
-	const [ extValues, setExtValues ] = useState( {} );
-	useEffect( () => {
-		setExtValues( ( current ) => seedValues( extensions, current ) );
-	}, [ extensions ] );
-	const setExtValue = useCallback( ( name, value ) => {
-		setExtValues( ( current ) => ( {
-			...current,
-			[ name ]:
-				typeof value === 'function' ? value( current[ name ] ) : value,
-		} ) );
-	}, [] );
+	const { extValues, setExtValue, resetExtValues } =
+		useExtensionValues( extensions );
 
 	// Only one chip panel may be open at a time: they are absolutely positioned
 	// over the same strip, so two open at once overlap.
@@ -130,31 +127,13 @@ export default function Composer() {
 
 	// Set when WordPress schedules the post instead of publishing it.
 	const [ scheduledPost, setScheduledPost ] = useState( null );
-	const scheduledNoticeRef = useRef( null );
-
-	// Move focus to the notice so the outcome is announced rather than silently
-	// replacing the composer.
-	useEffect( () => {
-		if ( scheduledPost ) {
-			scheduledNoticeRef.current?.focus();
-		}
-	}, [ scheduledPost ] );
-
-	const user = config.currentUser ?? {};
-	const avatarUrl = user.avatarUrls?.[ '48' ];
-	const initials = ( user.name ?? '?' )
-		.split( ' ' )
-		.map( ( w ) => w[ 0 ] )
-		.slice( 0, 2 )
-		.join( '' )
-		.toUpperCase();
 
 	function handleSuccess( wpPost ) {
 		// Never carry a chosen date or title over to the next post. Extension
 		// values follow the same rule unless the companion asked to persist.
 		setPostDate( '' );
 		setTitleOverride( '' );
-		setExtValues( ( current ) => resetValues( extensions, current ) );
+		resetExtValues();
 		setOpenChip( null );
 
 		// A scheduled post will not appear in the theme's Query Loop yet, so
@@ -185,54 +164,26 @@ export default function Composer() {
 		setMode( nextMode );
 	}
 
+	// Every composer takes the same props; only the photo composer also takes
+	// a PWA-shared photo.
+	const ActiveComposer = COMPOSERS[ mode ];
+	const composerProps = {
+		onSuccess: handleSuccess,
+		collectExtensions,
+		postDate,
+		title: titleOverride,
+		onTitleChange: setTitleOverride,
+		onStateChange: handleComposerState,
+		...( mode === 'photo' ? { initialPhoto: sharedPhoto } : {} ),
+	};
+
 	return (
 		<div className="qp-composer">
 			<header className="qp-composer__header">
-				<div className="qp-composer__identity">
-					<div className="qp-composer__avatar" aria-hidden="true">
-						{ avatarUrl ? (
-							<img
-								src={ avatarUrl }
-								alt=""
-								width="32"
-								height="32"
-							/>
-						) : (
-							<span>{ initials }</span>
-						) }
-					</div>
-					<span className="qp-composer__user-name">
-						{ user.name }
-					</span>
-				</div>
+				<ComposerIdentity user={ config.currentUser ?? {} } />
 			</header>
 
-			<div
-				className="qp-composer__mode-bar"
-				role="group"
-				aria-label={ __( 'Post type', 'quickpostr' ) }
-			>
-				{ [ 'status', 'photo', 'video', 'link' ].map( ( m ) => (
-					<button
-						key={ m }
-						aria-pressed={ mode === m }
-						className={ `qp-composer__mode-btn${
-							mode === m ? ' qp-composer__mode-btn--active' : ''
-						}` }
-						onClick={ () => handleSelectMode( m ) }
-						type="button"
-					>
-						{
-							{
-								status: __( 'Status', 'quickpostr' ),
-								photo: __( 'Photo', 'quickpostr' ),
-								video: __( 'Video', 'quickpostr' ),
-								link: __( 'Link', 'quickpostr' ),
-							}[ m ]
-						}
-					</button>
-				) ) }
-			</div>
+			<ModeBar mode={ mode } onSelect={ handleSelectMode } />
 
 			<div className="qp-composer__meta-bar" ref={ metaBarRef }>
 				<TitleChip
@@ -271,71 +222,14 @@ export default function Composer() {
 			/>
 
 			{ scheduledPost && (
-				<div
-					className="qp-composer-scheduled"
-					role="status"
-					ref={ scheduledNoticeRef }
-					tabIndex={ -1 }
-				>
-					<p className="qp-composer-scheduled__text">
-						{ sprintf(
-							/* translators: %s: the date and time the post is scheduled for. */
-							__( 'Scheduled for %s.', 'quickpostr' ),
-							formatForDisplay( scheduledPost.date )
-						) }
-					</p>
-					<button
-						type="button"
-						className="qp-composer-scheduled__again"
-						onClick={ () => setScheduledPost( null ) }
-					>
-						{ __( 'Write another', 'quickpostr' ) }
-					</button>
-				</div>
+				<ScheduledNotice
+					post={ scheduledPost }
+					onWriteAnother={ () => setScheduledPost( null ) }
+				/>
 			) }
 
 			<div className="qp-composer__body" hidden={ !! scheduledPost }>
-				{ mode === 'status' && (
-					<TextComposer
-						onSuccess={ handleSuccess }
-						collectExtensions={ collectExtensions }
-						postDate={ postDate }
-						title={ titleOverride }
-						onTitleChange={ setTitleOverride }
-						onStateChange={ handleComposerState }
-					/>
-				) }
-				{ mode === 'photo' && (
-					<PhotoComposer
-						onSuccess={ handleSuccess }
-						collectExtensions={ collectExtensions }
-						postDate={ postDate }
-						initialPhoto={ sharedPhoto }
-						title={ titleOverride }
-						onTitleChange={ setTitleOverride }
-						onStateChange={ handleComposerState }
-					/>
-				) }
-				{ mode === 'video' && (
-					<VideoComposer
-						onSuccess={ handleSuccess }
-						collectExtensions={ collectExtensions }
-						postDate={ postDate }
-						title={ titleOverride }
-						onTitleChange={ setTitleOverride }
-						onStateChange={ handleComposerState }
-					/>
-				) }
-				{ mode === 'link' && (
-					<LinkComposer
-						onSuccess={ handleSuccess }
-						collectExtensions={ collectExtensions }
-						postDate={ postDate }
-						title={ titleOverride }
-						onTitleChange={ setTitleOverride }
-						onStateChange={ handleComposerState }
-					/>
-				) }
+				{ ActiveComposer && <ActiveComposer { ...composerProps } /> }
 			</div>
 		</div>
 	);
