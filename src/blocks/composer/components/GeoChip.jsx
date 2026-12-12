@@ -1,8 +1,9 @@
-import { useState, useRef, useEffect, useId } from '@wordpress/element';
+import { useState, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import useGeoLocation from '../hooks/useGeoLocation.js';
 import useNominatimSearch from '../hooks/useNominatimSearch.js';
 import { usesNominatim } from '../hooks/geocode.js';
+import MetaChip from './MetaChip.jsx';
 
 /**
  * Location control for the composer meta bar.
@@ -48,15 +49,6 @@ export default function GeoChip( {
 		useNominatimSearch();
 	const toggleRef = useRef( null );
 	const searchRef = useRef( null );
-	const panelId = useId();
-
-	// Move focus into the panel as it opens. Keyed on `isOpen` alone so typing
-	// a query never re-fires it.
-	useEffect( () => {
-		if ( isOpen ) {
-			searchRef.current?.focus();
-		}
-	}, [ isOpen ] );
 
 	if ( ! window.quickpostrConfig?.geoTagrActive ) {
 		return null;
@@ -77,14 +69,6 @@ export default function GeoChip( {
 			onToggle?.();
 		}
 		toggleRef.current?.focus();
-	}
-
-	function handleKeyDown( event ) {
-		if ( event.key === 'Escape' && isOpen ) {
-			event.stopPropagation();
-			onToggle?.();
-			toggleRef.current?.focus();
-		}
 	}
 
 	async function handleDetect() {
@@ -165,199 +149,146 @@ export default function GeoChip( {
 	}
 
 	return (
-		<div
-			className={ `qp-chip qp-chip--geo${
-				isOpen ? ' qp-chip--open' : ''
-			}` }
-			role="presentation"
-			onKeyDown={ handleKeyDown }
+		<MetaChip
+			modifier="geo"
+			isOpen={ isOpen }
+			onToggle={ onToggle }
+			isSet={ hasLocation }
+			label={ label }
+			toggleLabel={
+				hasLocation
+					? sprintf(
+							/* translators: %s: the attached place name. */
+							__( 'Location: %s. Change it.', 'quickpostr' ),
+							label
+						)
+					: __( 'Add location', 'quickpostr' )
+			}
+			icon={
+				<>
+					<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
+					<circle cx="12" cy="9" r="2.5" />
+				</>
+			}
+			clearLabel={ __( 'Remove location', 'quickpostr' ) }
+			onClear={ handleClear }
+			toggleRef={ toggleRef }
+			focusRef={ searchRef }
 		>
-			<div className="qp-chip__header">
+			<button
+				type="button"
+				className="qp-chip__panel-action qp-geo-chip__detect"
+				onClick={ handleDetect }
+				disabled={ detecting }
+			>
+				{ detecting
+					? __( 'Detecting…', 'quickpostr' )
+					: __( 'Use my current location', 'quickpostr' ) }
+			</button>
+
+			{ error && (
+				<p className="qp-geo-error" role="alert">
+					{ error }
+				</p>
+			) }
+
+			<div className="qp-geo-search">
+				<input
+					ref={ searchRef }
+					type="search"
+					className="qp-geo-search__input"
+					placeholder={ __( 'Search for a place…', 'quickpostr' ) }
+					value={ query }
+					onChange={ handleSearchChange }
+					onKeyDown={ handleSearchKeyDown }
+					aria-label={ __( 'Search location', 'quickpostr' ) }
+					enterKeyHint="search"
+				/>
 				<button
 					type="button"
-					ref={ toggleRef }
-					className={ `qp-chip__toggle${
-						hasLocation ? ' qp-chip__toggle--set' : ''
-					}` }
-					onClick={ onToggle }
-					aria-expanded={ isOpen }
-					aria-controls={ panelId }
-					aria-label={
-						hasLocation
-							? sprintf(
-									/* translators: %s: the attached place name. */
-									__(
-										'Location: %s. Change it.',
-										'quickpostr'
-									),
-									label
-								)
-							: __( 'Add location', 'quickpostr' )
-					}
+					className="qp-geo-search__button"
+					onClick={ runSearch }
+					disabled={ ! query.trim() || loading }
 				>
-					<svg
-						className="qp-chip__icon qp-chip__icon--svg"
-						aria-hidden="true"
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="2"
-					>
-						<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
-						<circle cx="12" cy="9" r="2.5" />
-					</svg>
-					<span className="qp-chip__label">{ label }</span>
+					{ __( 'Search', 'quickpostr' ) }
 				</button>
-				{ hasLocation && (
-					<button
-						type="button"
-						className="qp-chip__clear"
-						onClick={ handleClear }
-						aria-label={ __( 'Remove location', 'quickpostr' ) }
-					>
-						&#x2715;
-					</button>
-				) }
 			</div>
 
-			{ isOpen && (
-				<div className="qp-chip__panel" id={ panelId }>
-					<button
-						type="button"
-						className="qp-chip__panel-action qp-geo-chip__detect"
-						onClick={ handleDetect }
-						disabled={ detecting }
-					>
-						{ detecting
-							? __( 'Detecting…', 'quickpostr' )
-							: __( 'Use my current location', 'quickpostr' ) }
-					</button>
-
-					{ error && (
-						<p className="qp-geo-error" role="alert">
-							{ error }
-						</p>
-					) }
-
-					<div className="qp-geo-search">
-						<input
-							ref={ searchRef }
-							type="search"
-							className="qp-geo-search__input"
-							placeholder={ __(
-								'Search for a place…',
-								'quickpostr'
-							) }
-							value={ query }
-							onChange={ handleSearchChange }
-							onKeyDown={ handleSearchKeyDown }
-							aria-label={ __( 'Search location', 'quickpostr' ) }
-							enterKeyHint="search"
-						/>
-						<button
-							type="button"
-							className="qp-geo-search__button"
-							onClick={ runSearch }
-							disabled={ ! query.trim() || loading }
-						>
-							{ __( 'Search', 'quickpostr' ) }
-						</button>
-					</div>
-
-					{ loading && (
-						<p
-							className="qp-geo-search__loading"
-							aria-live="polite"
-						>
-							{ __( 'Searching…', 'quickpostr' ) }
-						</p>
-					) }
-
-					{ ! loading &&
-						hasSearched &&
-						query.trim() &&
-						results.length === 0 && (
-							<p
-								className="qp-geo-search__no-results"
-								aria-live="polite"
-							>
-								{ __( 'No results found.', 'quickpostr' ) }
-							</p>
-						) }
-
-					{ results.length > 0 && (
-						<ul
-							className="qp-geo-search__results"
-							aria-label={ __(
-								'Location suggestions',
-								'quickpostr'
-							) }
-						>
-							{ results.map( ( result, index ) => {
-								const shortAddress = result.address
-									.split( ',' )
-									.slice( 0, 2 )
-									.join( ',' )
-									.trim();
-								const optionLabel =
-									result.place &&
-									result.place !== shortAddress
-										? `${ result.place } — ${ shortAddress }`
-										: shortAddress;
-								return (
-									<li
-										key={ index }
-										className="qp-geo-search__result"
-									>
-										<button
-											type="button"
-											className="qp-geo-search__result-btn"
-											onClick={ () => commit( result ) }
-										>
-											{ optionLabel }
-										</button>
-									</li>
-								);
-							} ) }
-						</ul>
-					) }
-
-					{ results.length > 0 && usesNominatim() && (
-						<p className="qp-geo-search__attribution">
-							{ '© ' }
-							<a
-								href="https://www.openstreetmap.org/copyright"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								{ __(
-									'OpenStreetMap contributors',
-									'quickpostr'
-								) }
-							</a>
-						</p>
-					) }
-
-					{ query.trim() && (
-						<button
-							type="button"
-							className={ `qp-geo-search__use-name${
-								results.length > 0
-									? ' qp-geo-search__use-name--has-results'
-									: ''
-							}` }
-							onClick={ handleUseTypedName }
-						>
-							{ sprintf(
-								/* translators: %s: typed place name */
-								__( 'Use "%s" as place name', 'quickpostr' ),
-								query.trim()
-							) }
-						</button>
-					) }
-				</div>
+			{ loading && (
+				<p className="qp-geo-search__loading" aria-live="polite">
+					{ __( 'Searching…', 'quickpostr' ) }
+				</p>
 			) }
-		</div>
+
+			{ ! loading &&
+				hasSearched &&
+				query.trim() &&
+				results.length === 0 && (
+					<p className="qp-geo-search__no-results" aria-live="polite">
+						{ __( 'No results found.', 'quickpostr' ) }
+					</p>
+				) }
+
+			{ results.length > 0 && (
+				<ul
+					className="qp-geo-search__results"
+					aria-label={ __( 'Location suggestions', 'quickpostr' ) }
+				>
+					{ results.map( ( result, index ) => {
+						const shortAddress = result.address
+							.split( ',' )
+							.slice( 0, 2 )
+							.join( ',' )
+							.trim();
+						const optionLabel =
+							result.place && result.place !== shortAddress
+								? `${ result.place } — ${ shortAddress }`
+								: shortAddress;
+						return (
+							<li key={ index } className="qp-geo-search__result">
+								<button
+									type="button"
+									className="qp-geo-search__result-btn"
+									onClick={ () => commit( result ) }
+								>
+									{ optionLabel }
+								</button>
+							</li>
+						);
+					} ) }
+				</ul>
+			) }
+
+			{ results.length > 0 && usesNominatim() && (
+				<p className="qp-geo-search__attribution">
+					{ '© ' }
+					<a
+						href="https://www.openstreetmap.org/copyright"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{ __( 'OpenStreetMap contributors', 'quickpostr' ) }
+					</a>
+				</p>
+			) }
+
+			{ query.trim() && (
+				<button
+					type="button"
+					className={ `qp-geo-search__use-name${
+						results.length > 0
+							? ' qp-geo-search__use-name--has-results'
+							: ''
+					}` }
+					onClick={ handleUseTypedName }
+				>
+					{ sprintf(
+						/* translators: %s: typed place name */
+						__( 'Use "%s" as place name', 'quickpostr' ),
+						query.trim()
+					) }
+				</button>
+			) }
+		</MetaChip>
 	);
 }
