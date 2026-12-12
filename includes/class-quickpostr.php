@@ -599,6 +599,12 @@ class QuickPostr {
 	 * @return int
 	 */
 	public function exclude_like_comments_from_count( int|string $count, int $post_id ): int {
+		// No comments means no likes: skip the like-count read, and with it
+		// the backfill write for posts that predate the cached count.
+		if ( (int) $count <= 0 ) {
+			return 0;
+		}
+
 		$rest = new QuickPostr_Rest();
 		return max( 0, (int) $count - $rest->get_like_count( $post_id ) );
 	}
