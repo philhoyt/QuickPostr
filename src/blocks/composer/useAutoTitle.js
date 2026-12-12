@@ -1,4 +1,17 @@
 /**
+ * Longest title kept verbatim; longer sources are truncated to this many
+ * characters. Must match QuickPostr::TITLE_MAX_CHARS in PHP.
+ */
+export const TITLE_MAX_CHARS = 55;
+
+/**
+ * A truncated title breaks at the last space only when that space falls past
+ * this many characters; otherwise it is cut mid-word. Must match
+ * QuickPostr::TITLE_MIN_BREAK in PHP.
+ */
+export const TITLE_MIN_BREAK = 30;
+
+/**
  * Auto-title generation — client-side preview only.
  *
  * The authoritative title is generated server-side in PHP via
@@ -39,13 +52,15 @@ export function generateTitle( mode, text, caption, dateStr = '' ) {
 		return `${ labels[ mode ] ?? 'Status' } — ${ date }`;
 	}
 
-	if ( source.length <= 55 ) {
+	if ( source.length <= TITLE_MAX_CHARS ) {
 		return source;
 	}
 
-	const truncated = source.slice( 0, 55 );
+	const truncated = source.slice( 0, TITLE_MAX_CHARS );
 	const lastSpace = truncated.lastIndexOf( ' ' );
 	return (
-		( lastSpace > 30 ? truncated.slice( 0, lastSpace ) : truncated ) + '…'
+		( lastSpace > TITLE_MIN_BREAK
+			? truncated.slice( 0, lastSpace )
+			: truncated ) + '…'
 	);
 }

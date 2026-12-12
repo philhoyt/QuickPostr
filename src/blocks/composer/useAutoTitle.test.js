@@ -1,7 +1,11 @@
 /**
  * Unit tests for generateTitle() — the client-side title preview.
  */
-import { generateTitle } from './useAutoTitle.js';
+import {
+	generateTitle,
+	TITLE_MAX_CHARS,
+	TITLE_MIN_BREAK,
+} from './useAutoTitle.js';
 
 describe( 'generateTitle', () => {
 	it( 'returns a Status label + date when text is empty', () => {
@@ -50,5 +54,19 @@ describe( 'generateTitle', () => {
 		const js = generateTitle( 'text', content, '' );
 		expect( js.length ).toBeLessThanOrEqual( 56 ); // 55 + ellipsis
 		expect( js.endsWith( '…' ) ).toBe( true );
+	} );
+} );
+
+describe( 'title length constants', () => {
+	it( 'match the values PHP uses', () => {
+		expect( TITLE_MAX_CHARS ).toBe( 55 );
+		expect( TITLE_MIN_BREAK ).toBe( 30 );
+	} );
+
+	it( 'cuts mid-word when the last space is not past TITLE_MIN_BREAK', () => {
+		const content = 'a'.repeat( TITLE_MIN_BREAK ) + ' ' + 'b'.repeat( 40 );
+		expect( generateTitle( 'text', content, '' ) ).toBe(
+			content.slice( 0, TITLE_MAX_CHARS ) + '…'
+		);
 	} );
 } );
