@@ -33,6 +33,22 @@ class QuickPostr_Rest {
 	const LIKE_COMMENT_TYPE = 'quickpostr_like';
 
 	/**
+	 * GeoTagr post meta key for each location property. The legacy proxy's
+	 * flat params are these property names prefixed with `geo_`.
+	 */
+	const GEO_FIELDS = array(
+		'lat'     => '_geo_tagr_lat',
+		'lng'     => '_geo_tagr_lng',
+		'place'   => '_geo_tagr_place',
+		'address' => '_geo_tagr_address',
+	);
+
+	/**
+	 * Location properties stored as numbers; the rest are text.
+	 */
+	const GEO_NUMERIC_FIELDS = array( 'lat', 'lng' );
+
+	/**
 	 * Post meta key caching the approved like count.
 	 *
 	 * Likes are comments, and counting them per post on every render was an
@@ -157,15 +173,36 @@ class QuickPostr_Rest {
 	 * @return array
 	 */
 	public static function geo_schema(): array {
+		$properties = array();
+		foreach ( array_keys( self::GEO_FIELDS ) as $field ) {
+			$properties[ $field ] = array( 'type' => self::geo_type( $field ) );
+		}
+
 		return array(
 			'type'       => 'object',
-			'properties' => array(
-				'lat'     => array( 'type' => 'number' ),
-				'lng'     => array( 'type' => 'number' ),
-				'place'   => array( 'type' => 'string' ),
-				'address' => array( 'type' => 'string' ),
-			),
+			'properties' => $properties,
 		);
+	}
+
+	/**
+	 * JSON schema type of a location property.
+	 *
+	 * @param string $field A GEO_FIELDS key.
+	 * @return string 'number' or 'string'.
+	 */
+	private static function geo_type( string $field ): string {
+		return in_array( $field, self::GEO_NUMERIC_FIELDS, true ) ? 'number' : 'string';
+	}
+
+	/**
+	 * Sanitize one location property for storage.
+	 *
+	 * @param string $field A GEO_FIELDS key.
+	 * @param mixed  $value Submitted value.
+	 * @return float|string
+	 */
+	private static function sanitize_geo_value( string $field, mixed $value ): float|string {
+		return 'number' === self::geo_type( $field ) ? (float) $value : sanitize_text_field( $value );
 	}
 
 	/**
@@ -193,15 +230,12 @@ class QuickPostr_Rest {
 			return;
 		}
 
-		$geo_map = array(
-			'_geo_tagr_lat'     => isset( $value['lat'] ) ? (float) $value['lat'] : null,
-			'_geo_tagr_lng'     => isset( $value['lng'] ) ? (float) $value['lng'] : null,
-			'_geo_tagr_place'   => isset( $value['place'] ) ? sanitize_text_field( $value['place'] ) : null,
-			'_geo_tagr_address' => isset( $value['address'] ) ? sanitize_text_field( $value['address'] ) : null,
-		);
-
-		foreach ( $geo_map as $meta_key => $meta_value ) {
-			if ( null !== $meta_value && '' !== $meta_value ) {
+		foreach ( self::GEO_FIELDS as $field => $meta_key ) {
+			if ( ! isset( $value[ $field ] ) ) {
+				continue;
+			}
+			$meta_value = self::sanitize_geo_value( $field, $value[ $field ] );
+			if ( '' !== $meta_value ) {
 				update_post_meta( $post->ID, $meta_key, $meta_value );
 			}
 		}
@@ -264,12 +298,47 @@ class QuickPostr_Rest {
 			)
 		);
 
-		// No 'default' on any core field: WP_REST_Request::get_parameter_order()
-		// ends with 'defaults', so a declared default makes get_param() return a
-		// value the client never sent. Forwarding that to core turns a partial
-		// update into a destructive one -- a PUT carrying only { content } would
-		// wipe the post's tags and categories and force it to publish.
-		$geo_args = array(
+		register_rest_route(
+			self::NAMESPACE,
+			'/posts',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'create_post_with_geo' ),
+				'permission_callback' => array( $this, 'check_permission' ),
+				'args'                => self::legacy_post_args(),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/posts/(?P<id>\d+)',
+			array(
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => array( $this, 'update_post_with_geo' ),
+				'permission_callback' => array( $this, 'check_permission' ),
+				'args'                => array_merge(
+					self::legacy_post_args(),
+					array( 'id' => self::id_arg() )
+				),
+			)
+		);
+
+		$this->register_like_routes();
+	}
+
+	/**
+	 * Arguments of the deprecated /quickpostr/v1/posts proxy routes.
+	 *
+	 * No 'default' on any core field: WP_REST_Request::get_parameter_order()
+	 * ends with 'defaults', so a declared default makes get_param() return a
+	 * value the client never sent. Forwarding that to core turns a partial
+	 * update into a destructive one -- a PUT carrying only { content } would
+	 * wipe the post's tags and categories and force it to publish.
+	 *
+	 * @return array
+	 */
+	private static function legacy_post_args(): array {
+		$args = array(
 			'title'                 => array(
 				'type' => 'string',
 			),
@@ -305,57 +374,28 @@ class QuickPostr_Rest {
 				'type'              => 'string',
 				'sanitize_callback' => 'sanitize_text_field',
 			),
-			'geo_lat'               => array(
-				'type'              => 'number',
-				'sanitize_callback' => fn( $v ) => (float) $v,
-			),
-			'geo_lng'               => array(
-				'type'              => 'number',
-				'sanitize_callback' => fn( $v ) => (float) $v,
-			),
-			'geo_place'             => array(
-				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
-			),
-			'geo_address'           => array(
-				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
-			),
 		);
 
-		register_rest_route(
-			self::NAMESPACE,
-			'/posts',
-			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'create_post_with_geo' ),
-				'permission_callback' => array( $this, 'check_permission' ),
-				'args'                => $geo_args,
-			)
-		);
+		foreach ( array_keys( self::GEO_FIELDS ) as $field ) {
+			$args[ 'geo_' . $field ] = array(
+				'type'              => self::geo_type( $field ),
+				'sanitize_callback' => static fn( $value ) => self::sanitize_geo_value( $field, $value ),
+			);
+		}
 
-		register_rest_route(
-			self::NAMESPACE,
-			'/posts/(?P<id>\d+)',
-			array(
-				'methods'             => WP_REST_Server::EDITABLE,
-				'callback'            => array( $this, 'update_post_with_geo' ),
-				'permission_callback' => array( $this, 'check_permission' ),
-				'args'                => array_merge(
-					$geo_args,
-					array(
-						'id' => array(
-							'validate_callback' => function ( $value ) {
-								return is_numeric( $value );
-							},
-							'sanitize_callback' => 'absint',
-						),
-					)
-				),
-			)
-		);
+		return $args;
+	}
 
-		$this->register_like_routes();
+	/**
+	 * A numeric post ID path argument.
+	 *
+	 * @return array
+	 */
+	private static function id_arg(): array {
+		return array(
+			'validate_callback' => static fn( $value ) => is_numeric( $value ),
+			'sanitize_callback' => 'absint',
+		);
 	}
 
 	/**
@@ -374,12 +414,10 @@ class QuickPostr_Rest {
 	private function map_legacy_params( \WP_REST_Request $request ): array {
 		$mapped = array();
 
-		$geo = array(
-			'lat'     => $request->get_param( 'geo_lat' ),
-			'lng'     => $request->get_param( 'geo_lng' ),
-			'place'   => $request->get_param( 'geo_place' ),
-			'address' => $request->get_param( 'geo_address' ),
-		);
+		$geo = array();
+		foreach ( array_keys( self::GEO_FIELDS ) as $field ) {
+			$geo[ $field ] = $request->get_param( 'geo_' . $field );
+		}
 		$geo = array_filter(
 			$geo,
 			static function ( $value ) {
@@ -426,8 +464,10 @@ class QuickPostr_Rest {
 			$this->map_legacy_params( $request )
 		);
 
-		unset( $params['id'], $params['geo_lat'], $params['geo_lng'], $params['geo_place'], $params['geo_address'] );
-		unset( $params['videomuxr_playback_id'], $params['videomuxr_asset_id'] );
+		unset( $params['id'], $params['videomuxr_playback_id'], $params['videomuxr_asset_id'] );
+		foreach ( array_keys( self::GEO_FIELDS ) as $field ) {
+			unset( $params[ 'geo_' . $field ] );
+		}
 
 		foreach ( $params as $key => $value ) {
 			$inner->set_param( $key, $value );
@@ -485,12 +525,7 @@ class QuickPostr_Rest {
 				'callback'            => array( $this, 'toggle_like' ),
 				'permission_callback' => '__return_true',
 				'args'                => array(
-					'id'    => array(
-						'validate_callback' => function ( $value ) {
-							return is_numeric( $value );
-						},
-						'sanitize_callback' => 'absint',
-					),
+					'id'    => self::id_arg(),
 					// A custom sanitize_callback replaces core's schema handling
 					// for the arg, so maxLength is only enforced when the schema
 					// validator is named explicitly.
