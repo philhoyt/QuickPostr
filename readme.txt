@@ -4,7 +4,7 @@ Tags: composer, post, social, front-end, gutenberg
 Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.22.1
+Stable tag: 0.22.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -110,6 +110,9 @@ Yes. A companion plugin registers an extension in PHP, with a schema for its val
 QuickPostr adds suggested text covering all of this under Settings > Privacy > Policy Guide. Uninstalling removes all like records, pending shared uploads, the plugin's post meta, options and transients. Posts written through the composer are kept.
 
 == Changelog ==
+
+= 0.22.2 =
+* Fixed the composer placeholder staying visible over the text after resuming a saved draft.
 
 = 0.22.1 =
 * Fixed photo previews going blank in the composer after editing alt text or reordering photos.
