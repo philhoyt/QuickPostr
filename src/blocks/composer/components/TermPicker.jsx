@@ -8,6 +8,11 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 
 /**
+ * Characters typed before the list switches from popular terms to a search.
+ */
+const MIN_SEARCH_CHARS = 2;
+
+/**
  * Typeahead picker for one flat taxonomy, with inline term creation.
  *
  * Tags and categories behave identically — the only differences are which REST
@@ -113,7 +118,7 @@ export default function TermPicker( {
 	// Below the search threshold the list is the popular terms, narrowed by
 	// whatever has been typed so far — otherwise a single character left the
 	// full unfiltered list sitting there.
-	const showPopular = typed.length < 2;
+	const showPopular = typed.length < MIN_SEARCH_CHARS;
 	const source = showPopular
 		? popular.filter( ( term ) =>
 				term.name.toLowerCase().includes( typedLc )
@@ -179,7 +184,7 @@ export default function TermPicker( {
 			setActiveIndex( -1 );
 			clearTimeout( timer.current );
 
-			if ( value.trim().length < 2 ) {
+			if ( value.trim().length < MIN_SEARCH_CHARS ) {
 				// Abandon any in-flight search so its result cannot land after
 				// the field has already dropped back to the popular list.
 				requestRef.current += 1;
