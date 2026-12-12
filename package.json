@@ -45,7 +45,7 @@
     "@wordpress/env": "^12.1.0",
     "@wordpress/eslint-plugin": "^28.1.0",
     "@wordpress/jest-preset-default": "^14.2.0",
-    "@wordpress/rich-text": "^7.46.0",
+    "@wordpress/rich-text": "^9.0.0",
     "@wordpress/scripts": "^37.1.0",
     "@wordpress/stylelint-config": "^27.1.0",
     "ajv": "^8.20.0",
