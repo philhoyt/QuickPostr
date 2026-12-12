@@ -8,6 +8,19 @@
 import { __ } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 
+/**
+ * Put a constant SVG icon and a text label in an element. The label is a
+ * text node, so a translation can never inject markup.
+ *
+ * @param {HTMLElement} el    Target element.
+ * @param {string}      icon  Constant SVG markup.
+ * @param {string}      label Label text.
+ */
+function setIconLabel( el, icon, label ) {
+	el.innerHTML = icon;
+	el.append( ' ' + label );
+}
+
 ( function () {
 	const X_ICON =
 		'<svg class="qp-share-post__icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.748l7.73-8.835L1.254 2.25H8.08l4.259 5.63zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
@@ -76,7 +89,7 @@ import { speak } from '@wordpress/a11y';
 		xLink.target = '_blank';
 		xLink.rel = 'noopener noreferrer';
 		xLink.className = 'qp-share-post__social-link';
-		xLink.innerHTML = X_ICON + ' ' + __( 'X / Twitter', 'quickpostr' );
+		setIconLabel( xLink, X_ICON, __( 'X / Twitter', 'quickpostr' ) );
 		xLink.addEventListener( 'click', closePopover );
 
 		const fbLink = document.createElement( 'a' );
@@ -84,19 +97,19 @@ import { speak } from '@wordpress/a11y';
 		fbLink.target = '_blank';
 		fbLink.rel = 'noopener noreferrer';
 		fbLink.className = 'qp-share-post__social-link';
-		fbLink.innerHTML = FB_ICON + ' ' + __( 'Facebook', 'quickpostr' );
+		setIconLabel( fbLink, FB_ICON, __( 'Facebook', 'quickpostr' ) );
 		fbLink.addEventListener( 'click', closePopover );
 
 		const copyBtn = document.createElement( 'button' );
 		copyBtn.type = 'button';
 		copyBtn.className = 'qp-share-post__social-link';
-		copyBtn.innerHTML = LINK_ICON + ' ' + COPY_LABEL;
+		setIconLabel( copyBtn, LINK_ICON, COPY_LABEL );
 
 		function showCopyFeedback( label ) {
 			copyBtn.textContent = label;
 			speak( label );
 			setTimeout( function () {
-				copyBtn.innerHTML = LINK_ICON + ' ' + COPY_LABEL;
+				setIconLabel( copyBtn, LINK_ICON, COPY_LABEL );
 			}, 2000 );
 		}
 
