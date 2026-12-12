@@ -381,7 +381,7 @@ class QuickPostr {
 
 		// Otherwise generate the authoritative title. The composer sends an
 		// empty title in that case — PHP owns the canonical value.
-		$date  = wp_date( 'M j, Y', strtotime( $post->post_date ) );
+		$date  = wp_date( self::title_date_format(), strtotime( $post->post_date ) );
 		$title = $this->generate_title( $post->post_content, $format_term, $date );
 
 		if ( $title ) {
@@ -411,6 +411,16 @@ class QuickPostr {
 	}
 
 	/**
+	 * PHP date format of the date in a generated title.
+	 *
+	 * @return string
+	 */
+	private static function title_date_format(): string {
+		/* translators: PHP date format for the date in an auto-generated post title, see https://www.php.net/manual/datetime.format.php */
+		return _x( 'M j, Y', 'auto title date format', 'quickpostr' );
+	}
+
+	/**
 	 * Generate a title from post content.
 	 *
 	 * Mirrors the JS generateTitle() function in useAutoTitle.js — this is the
@@ -427,7 +437,12 @@ class QuickPostr {
 		if ( empty( $source ) ) {
 			$labels = self::format_labels();
 			$label  = $labels[ $format ] ?? $labels['status'];
-			return $label . ' — ' . ( $date ? $date : wp_date( 'M j, Y' ) );
+			return sprintf(
+				/* translators: 1: post kind (Status, Photo, …), 2: date. Title of a post with no text. */
+				__( '%1$s — %2$s', 'quickpostr' ),
+				$label,
+				$date ? $date : wp_date( self::title_date_format() )
+			);
 		}
 
 		if ( mb_strlen( $source ) <= self::TITLE_MAX_CHARS ) {

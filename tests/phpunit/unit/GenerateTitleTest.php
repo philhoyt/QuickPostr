@@ -28,6 +28,7 @@ final class GenerateTitleTest extends TestCase {
 		// __() returns the string unchanged; wp_strip_all_tags strips tags;
 		// wp_date is only hit on the empty-date fallback.
 		Functions\when( '__' )->returnArg( 1 );
+		Functions\when( '_x' )->returnArg( 1 );
 		Functions\when( 'wp_strip_all_tags' )->alias(
 			static fn( $text ) => trim( (string) preg_replace( '/<[^>]*>/', '', (string) $text ) )
 		);
