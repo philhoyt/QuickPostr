@@ -1,14 +1,9 @@
-import { useState, useRef, useEffect, useId } from '@wordpress/element';
+import { useState, useRef, useEffect } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import {
-	uploadMedia,
-	requestVideoMuxrUpload,
-	uploadToMux,
-	pollVideoMuxrStatus,
-	buildQuickpostrFields,
-} from './api.js';
 import { titleDateString } from './postDate.js';
-import { buildMuxVideoContent, buildVideoContent } from './videoContent.js';
+import { uploadVideo } from './videoUpload.js';
+import MediaDropzone from './MediaDropzone.jsx';
+import VideoUploadStatus from './VideoUploadStatus.jsx';
 import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
 import useComposerSubmission from './hooks/useComposerSubmission.js';
@@ -46,7 +41,6 @@ export default function VideoComposer( {
 	const [ preview, setPreview ] = useState( null );
 	const [ libraryMediaItem, setLibraryMediaItem ] = useState( null );
 	const [ caption, setCaption ] = useState( '' );
-	const [ dragging, setDragging ] = useState( false );
 	// 'idle' | 'uploading' | 'processing' — only used on the VideoMuxr path.
 	const [ phase, setPhase ] = useState( 'idle' );
 	const [ uploadProgress, setUploadProgress ] = useState( 0 );
@@ -56,7 +50,6 @@ export default function VideoComposer( {
 	// Set by clearFile(): the remove button unmounts with the preview, so focus
 	// moves to the browse button once the dropzone is back.
 	const focusBrowseRef = useRef( false );
-	const progressLabelId = useId();
 	const {
 		submit,
 		submitting,
@@ -136,23 +129,8 @@ export default function VideoComposer( {
 		setPreview( URL.createObjectURL( f ) );
 	}
 
-	function handleInputChange( e ) {
-		pickFile( e.target.files?.[ 0 ] ?? null );
-	}
-
-	function handleDrop( e ) {
-		e.preventDefault();
-		setDragging( false );
-		pickFile( e.dataTransfer.files?.[ 0 ] ?? null );
-	}
-
-	function handleDragOver( e ) {
-		e.preventDefault();
-		setDragging( true );
-	}
-
-	function handleDragLeave() {
-		setDragging( false );
+	function handleFiles( files ) {
+		pickFile( files?.[ 0 ] ?? null );
 	}
 
 	function openMediaLibrary() {
@@ -213,50 +191,18 @@ export default function VideoComposer( {
 		}
 
 		return submit(
-			async () => {
-				const useMux = videoMuxr?.active && !! file;
-
-				if ( useMux ) {
-					setPhase( 'uploading' );
-					setUploadProgress( 0 );
-
-					const { upload_id: uploadId, upload_url: uploadUrl } =
-						await requestVideoMuxrUpload();
-					await uploadToMux( uploadUrl, file, setUploadProgress );
-
-					setPhase( 'processing' );
-					const { playbackId, assetId, aspectRatio } =
-						await pollVideoMuxrStatus( uploadId );
-
-					return {
-						content: buildMuxVideoContent(
-							playbackId,
-							assetId,
-							aspectRatio,
-							caption
-						),
-						format: 'video',
-						...buildQuickpostrFields( { playbackId, assetId } ),
-					};
-				}
-
-				let mediaId, mediaUrl;
-
-				if ( libraryMediaItem ) {
-					mediaId = libraryMediaItem.id;
-					mediaUrl = libraryMediaItem.source_url;
-				} else {
-					const media = await uploadMedia( file );
-					mediaId = media.id;
-					mediaUrl = media.source_url;
-				}
-
-				return {
-					content: buildVideoContent( mediaId, mediaUrl, caption ),
-					format: 'video',
-					featured_media: mediaId,
-				};
-			},
+			async () => ( {
+				...( await uploadVideo(
+					{
+						file,
+						libraryMediaItem,
+						caption,
+						useMux: videoMuxr?.active && !! file,
+					},
+					{ onPhase: setPhase, onProgress: setUploadProgress }
+				) ),
+				format: 'video',
+			} ),
 			{
 				onReset: () => {
 					if ( preview ) {
@@ -291,89 +237,32 @@ export default function VideoComposer( {
 		return submitLabel;
 	}
 
-	// Mouse convenience only: the wrapper is not focusable, so the keyboard path
-	// is the real buttons inside. Clicks on those must not also reach here, or
-	// the file dialog would open twice.
-	function handleDropzoneClick( e ) {
-		if ( e.target.closest( 'button' ) ) {
-			return;
-		}
-		fileInputRef.current?.click();
-	}
-
-	const dropzoneClass = [
-		'qp-video-dropzone',
-		dragging ? 'qp-video-dropzone--active' : '',
-	]
-		.filter( Boolean )
-		.join( ' ' );
-
 	return (
 		<div className="qp-video-composer">
 			{ ! hasMedia && (
-				// eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- drop target with a mouse shortcut; the keyboard path is the buttons inside.
-				<div
-					className={ dropzoneClass }
-					onDrop={ handleDrop }
-					onDragOver={ handleDragOver }
-					onDragLeave={ handleDragLeave }
-					onClick={ handleDropzoneClick }
-				>
-					<svg
-						className="qp-video-dropzone__icon"
-						aria-hidden="true"
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="1.5"
-					>
-						<rect
-							x="2"
-							y="6"
-							width="15"
-							height="12"
-							rx="2"
-							ry="2"
-						/>
-						<polyline points="22 8 17 12 22 16 22 8" />
-					</svg>
-					<span className="qp-video-dropzone__label">
-						{ __( 'Drop a video here,', 'quickpostr' ) }{ ' ' }
-						<button
-							type="button"
-							ref={ browseRef }
-							className="qp-video-dropzone__browse"
-							onClick={ () => fileInputRef.current?.click() }
-						>
-							{ __( 'browse files', 'quickpostr' ) }
-						</button>
-						{ window.wp?.media && (
-							<>
-								{ __( ', or', 'quickpostr' ) }{ ' ' }
-								<button
-									type="button"
-									className="qp-video-dropzone__library"
-									onClick={ openMediaLibrary }
-								>
-									{ __(
-										'choose from library',
-										'quickpostr'
-									) }
-								</button>
-							</>
-						) }
-					</span>
-					<input
-						ref={ fileInputRef }
-						type="file"
-						accept="video/*"
-						className="qp-video-dropzone__input"
-						onChange={ handleInputChange }
-						aria-hidden="true"
-						tabIndex={ -1 }
-					/>
-				</div>
+				<MediaDropzone
+					kind="video"
+					label={ __( 'Drop a video here,', 'quickpostr' ) }
+					icon={
+						<>
+							<rect
+								x="2"
+								y="6"
+								width="15"
+								height="12"
+								rx="2"
+								ry="2"
+							/>
+							<polyline points="22 8 17 12 22 16 22 8" />
+						</>
+					}
+					accept="video/*"
+					fileInputRef={ fileInputRef }
+					browseRef={ browseRef }
+					onSelectFiles={ handleFiles }
+					onDropFiles={ handleFiles }
+					onOpenLibrary={ openMediaLibrary }
+				/>
 			) }
 
 			{ hasMedia && (
@@ -410,56 +299,7 @@ export default function VideoComposer( {
 				/>
 			) }
 
-			{ phase === 'uploading' && (
-				<div
-					className="qp-video-progress"
-					role="status"
-					aria-live="polite"
-				>
-					<div
-						className="qp-video-progress__bar"
-						role="progressbar"
-						aria-labelledby={ progressLabelId }
-						aria-valuenow={ uploadProgress }
-						aria-valuemin={ 0 }
-						aria-valuemax={ 100 }
-					>
-						<span
-							className="qp-video-progress__fill"
-							style={ { width: `${ uploadProgress }%` } }
-						/>
-					</div>
-					<span
-						className="qp-video-progress__label"
-						id={ progressLabelId }
-					>
-						{ sprintf(
-							/* translators: %d: upload progress percentage */
-							__( 'Uploading… %d%%', 'quickpostr' ),
-							uploadProgress
-						) }
-					</span>
-				</div>
-			) }
-
-			{ phase === 'processing' && (
-				<div
-					className="qp-video-processing"
-					role="status"
-					aria-live="polite"
-				>
-					<span
-						className="qp-video-processing__spinner"
-						aria-hidden="true"
-					/>
-					<span>
-						{ __(
-							'Processing video… this can take a minute.',
-							'quickpostr'
-						) }
-					</span>
-				</div>
-			) }
+			<VideoUploadStatus phase={ phase } progress={ uploadProgress } />
 
 			{ error && (
 				<p className="qp-composer-error" role="alert">
