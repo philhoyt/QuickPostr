@@ -28,6 +28,11 @@ class QuickPostr_Rest {
 	const LIKE_IP_META = '_quickpostr_like_ip';
 
 	/**
+	 * Comment type of a like. Likes are stored as comments.
+	 */
+	const LIKE_COMMENT_TYPE = 'quickpostr_like';
+
+	/**
 	 * Post meta key caching the approved like count.
 	 *
 	 * Likes are comments, and counting them per post on every render was an
@@ -80,7 +85,7 @@ class QuickPostr_Rest {
 			$comment_ids = get_comments(
 				array(
 					'user_id' => $user_id,
-					'type'    => 'quickpostr_like',
+					'type'    => self::LIKE_COMMENT_TYPE,
 					'status'  => 'any',
 					'fields'  => 'ids',
 					'number'  => 100,
@@ -551,7 +556,7 @@ class QuickPostr_Rest {
 						'user_id'              => $user_id,
 						'comment_author'       => sanitize_text_field( $quickpostr_user->display_name ? $quickpostr_user->display_name : $quickpostr_user->user_login ),
 						'comment_author_email' => $quickpostr_user->user_email,
-						'comment_type'         => 'quickpostr_like',
+						'comment_type'         => self::LIKE_COMMENT_TYPE,
 						'comment_content'      => $this->like_comment_content(),
 						'comment_approved'     => 1,
 					)
@@ -647,7 +652,7 @@ class QuickPostr_Rest {
 				'comment_post_ID'      => $post_id,
 				'comment_author'       => $name,
 				'comment_author_email' => $email,
-				'comment_type'         => 'quickpostr_like',
+				'comment_type'         => self::LIKE_COMMENT_TYPE,
 				'comment_content'      => $this->like_comment_content(),
 				'comment_approved'     => 1,
 				'comment_meta'         => array( self::LIKE_IP_META => self::hash_ip( $ip ) ),
@@ -757,7 +762,7 @@ class QuickPostr_Rest {
 		$count = (int) get_comments(
 			array(
 				'post_id' => $post_id,
-				'type'    => 'quickpostr_like',
+				'type'    => self::LIKE_COMMENT_TYPE,
 				'status'  => 'approve',
 				'count'   => true,
 			)
@@ -780,7 +785,7 @@ class QuickPostr_Rest {
 			$comment = get_comment( $comment_id );
 		}
 
-		if ( ! $comment instanceof \WP_Comment || 'quickpostr_like' !== $comment->comment_type ) {
+		if ( ! $comment instanceof \WP_Comment || self::LIKE_COMMENT_TYPE !== $comment->comment_type ) {
 			return;
 		}
 
@@ -804,7 +809,7 @@ class QuickPostr_Rest {
 	 * @param \WP_Comment $comment    The comment.
 	 */
 	public function refresh_like_count_on_status_change( $new_status, $old_status, \WP_Comment $comment ): void {
-		if ( 'quickpostr_like' !== $comment->comment_type ) {
+		if ( self::LIKE_COMMENT_TYPE !== $comment->comment_type ) {
 			return;
 		}
 
@@ -853,7 +858,7 @@ class QuickPostr_Rest {
 			array(
 				'post__in' => $post_ids,
 				'user_id'  => $user_id,
-				'type'     => 'quickpostr_like',
+				'type'     => self::LIKE_COMMENT_TYPE,
 				'status'   => 'approve',
 				'number'   => count( $post_ids ),
 			)
@@ -886,7 +891,7 @@ class QuickPostr_Rest {
 			array(
 				'post_id' => $post_id,
 				'user_id' => $user_id,
-				'type'    => 'quickpostr_like',
+				'type'    => self::LIKE_COMMENT_TYPE,
 				'status'  => 'approve',
 				'number'  => 1,
 			)
@@ -936,7 +941,7 @@ class QuickPostr_Rest {
 			array(
 				'post_id'      => $post_id,
 				'author_email' => $email,
-				'type'         => 'quickpostr_like',
+				'type'         => self::LIKE_COMMENT_TYPE,
 				'status'       => 'approve',
 				'number'       => 1,
 			)
@@ -964,7 +969,7 @@ class QuickPostr_Rest {
 				'meta_key'   => self::LIKE_IP_META,   // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- indexed meta key, single-row lookup bounded by number => 1.
 				'meta_value' => self::hash_ip( $ip ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- exact match on a hash, not a LIKE.
 				'user_id'    => 0,
-				'type'       => 'quickpostr_like',
+				'type'       => self::LIKE_COMMENT_TYPE,
 				'status'     => 'approve',
 				'number'     => 1,
 			)
@@ -1087,7 +1092,7 @@ class QuickPostr_Rest {
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- _quickpostr_post is an indexed flag on QuickPostr posts only.
 				'meta_query'             => array(
 					array(
-						'key'   => '_quickpostr_post',
+						'key'   => QuickPostr::POST_FLAG_META,
 						'value' => '1',
 					),
 				),

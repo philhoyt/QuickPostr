@@ -28,7 +28,7 @@ if ( ! $quickpostr_post_id ) {
 }
 
 // Only render for QuickPostr posts.
-if ( ! has_term( 'app', 'quickpostr_source', $quickpostr_post_id ) ) {
+if ( ! has_term( QuickPostr::APP_TERM, QuickPostr::SOURCE_TAXONOMY, $quickpostr_post_id ) ) {
 	return;
 }
 

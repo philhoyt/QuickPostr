@@ -332,7 +332,7 @@ class QuickPostr_Extensions {
 	 * @return void
 	 */
 	public function fire_post_saved( \WP_Post $post, \WP_REST_Request $request, bool $creating ): void {
-		if ( ! get_post_meta( $post->ID, '_quickpostr_post', true ) ) {
+		if ( ! get_post_meta( $post->ID, QuickPostr::POST_FLAG_META, true ) ) {
 			return;
 		}
 

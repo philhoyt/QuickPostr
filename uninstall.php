@@ -20,8 +20,13 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-require_once __DIR__ . '/includes/class-manifest.php';
+// Class files only declare classes; they are loaded for their constants, so
+// a renamed key cannot silently orphan its data here.
+require_once __DIR__ . '/includes/class-quickpostr.php';
+require_once __DIR__ . '/includes/class-settings.php';
 require_once __DIR__ . '/includes/class-lock.php';
+require_once __DIR__ . '/includes/class-rest.php';
+require_once __DIR__ . '/includes/class-manifest.php';
 
 /**
  * Delete every like-comment, including its meta.
@@ -34,7 +39,7 @@ function quickpostr_uninstall_delete_likes(): void {
 	do {
 		$comments = get_comments(
 			array(
-				'type'   => 'quickpostr_like',
+				'type'   => QuickPostr_Rest::LIKE_COMMENT_TYPE,
 				'status' => 'any',
 				'number' => $batch_size,
 				'fields' => 'ids',
@@ -57,11 +62,11 @@ function quickpostr_uninstall_delete_likes(): void {
  * long enough for term deletion to resolve.
  */
 function quickpostr_uninstall_delete_terms(): void {
-	register_taxonomy( 'quickpostr_source', 'post', array( 'public' => false ) );
+	register_taxonomy( QuickPostr::SOURCE_TAXONOMY, 'post', array( 'public' => false ) );
 
 	$terms = get_terms(
 		array(
-			'taxonomy'   => 'quickpostr_source',
+			'taxonomy'   => QuickPostr::SOURCE_TAXONOMY,
 			'hide_empty' => false,
 			'fields'     => 'ids',
 		)
@@ -72,7 +77,7 @@ function quickpostr_uninstall_delete_terms(): void {
 	}
 
 	foreach ( $terms as $term_id ) {
-		wp_delete_term( (int) $term_id, 'quickpostr_source' );
+		wp_delete_term( (int) $term_id, QuickPostr::SOURCE_TAXONOMY );
 	}
 }
 
@@ -119,17 +124,17 @@ function quickpostr_uninstall_site(): void {
 	delete_post_meta_by_key( QuickPostr_Manifest::PENDING_META );
 
 	// The plugin's own post meta. Deleting a meta key leaves the post intact.
-	delete_post_meta_by_key( '_quickpostr_post' );
-	delete_post_meta_by_key( '_quickpostr_custom_title' );
-	delete_post_meta_by_key( '_quickpostr_like_count' );
+	delete_post_meta_by_key( QuickPostr::POST_FLAG_META );
+	delete_post_meta_by_key( QuickPostr::CUSTOM_TITLE_META );
+	delete_post_meta_by_key( QuickPostr_Rest::LIKE_COUNT_META );
 
 	// Options, transients, abandoned locks and the scheduled sweep.
-	delete_option( 'quickpostr_settings' );
-	delete_option( 'quickpostr_version' );
+	delete_option( QuickPostr_Settings::OPTION_KEY );
+	delete_option( QuickPostr::VERSION_OPTION );
 	quickpostr_uninstall_delete_transients( 'quickpostr_share_rate_' );
 	quickpostr_uninstall_delete_transients( 'quickpostr_like_rate_' );
 	quickpostr_uninstall_delete_options( QuickPostr_Lock::OPTION_PREFIX );
-	wp_clear_scheduled_hook( 'quickpostr_cleanup_pending_shares' );
+	wp_clear_scheduled_hook( QuickPostr_Manifest::CLEANUP_HOOK );
 
 	// Rewrite rules referenced the PWA routes that no longer exist. Deleting
 	// the option makes WordPress rebuild them on the next request, which also

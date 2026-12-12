@@ -167,7 +167,7 @@ class QuickPostr_Privacy {
 		}
 
 		$base = array(
-			'type'    => 'quickpostr_like',
+			'type'    => QuickPostr_Rest::LIKE_COMMENT_TYPE,
 			'status'  => 'any',
 			'number'  => self::PAGE_SIZE,
 			'offset'  => ( max( 1, $page ) - 1 ) * self::PAGE_SIZE,
