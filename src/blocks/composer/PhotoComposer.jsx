@@ -1,9 +1,16 @@
-import { useState, useRef, useEffect, useId } from '@wordpress/element';
+import {
+	useState,
+	useRef,
+	useEffect,
+	useId,
+	useMemo,
+} from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { createPost, uploadMedia } from './api.js';
 import { toRestDate, titleDateString } from './postDate.js';
 import TagInput from './TagInput.jsx';
 import { generateTitle } from './useAutoTitle.js';
+import useBlobUrlCleanup from './hooks/useBlobUrlCleanup.js';
 import {
 	buildSinglePhotoContent,
 	escapeAttr,
@@ -159,16 +166,11 @@ export default function PhotoComposer( {
 		}
 	}, [ initialPhoto ] );
 
-	// Revoke blob object URLs on photos change or unmount.
-	useEffect( () => {
-		return () => {
-			photos.forEach( ( p ) => {
-				if ( p.preview.startsWith( 'blob:' ) ) {
-					URL.revokeObjectURL( p.preview );
-				}
-			} );
-		};
-	}, [ photos ] );
+	const previews = useMemo(
+		() => photos.map( ( p ) => p.preview ),
+		[ photos ]
+	);
+	useBlobUrlCleanup( previews );
 
 	// Apply any focus request queued by clearFiles() / movePhoto() once the
 	// new controls exist.
@@ -406,7 +408,7 @@ export default function PhotoComposer( {
 			}
 
 			// Reset form.
-			setPhotos( [] ); // useEffect cleanup revokes blob URLs
+			setPhotos( [] ); // useBlobUrlCleanup revokes the blob URLs
 			if ( fileInputRef.current ) {
 				fileInputRef.current.value = '';
 			}
