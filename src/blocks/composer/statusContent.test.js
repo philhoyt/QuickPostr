@@ -3,6 +3,7 @@
  */
 import {
 	buildStatusContent,
+	isBlankEditorHtml,
 	statusContentToEditorHtml,
 } from './statusContent.js';
 
@@ -136,5 +137,35 @@ describe( 'statusContentToEditorHtml', () => {
 	it( 'treats null and undefined as empty', () => {
 		expect( statusContentToEditorHtml( null ) ).toBe( '' );
 		expect( statusContentToEditorHtml( undefined ) ).toBe( '' );
+	} );
+} );
+
+describe( 'isBlankEditorHtml', () => {
+	it( 'is blank for empty, null and whitespace-only input', () => {
+		expect( isBlankEditorHtml( '' ) ).toBe( true );
+		expect( isBlankEditorHtml( null ) ).toBe( true );
+		expect( isBlankEditorHtml( undefined ) ).toBe( true );
+		expect( isBlankEditorHtml( '  \n ' ) ).toBe( true );
+	} );
+
+	it( 'is blank for markup a cleared contenteditable leaves behind', () => {
+		expect( isBlankEditorHtml( '<br>' ) ).toBe( true );
+		expect( isBlankEditorHtml( '<b></b><br>' ) ).toBe( true );
+		expect( isBlankEditorHtml( '&nbsp;' ) ).toBe( true );
+	} );
+
+	it( 'is not blank once there is visible text', () => {
+		expect( isBlankEditorHtml( 'hello' ) ).toBe( false );
+		expect( isBlankEditorHtml( '<b>hi</b>' ) ).toBe( false );
+		expect(
+			isBlankEditorHtml( '<a href="https://example.com">link</a>' )
+		).toBe( false );
+	} );
+
+	it( 'is not blank for HTML a resumed draft restores', () => {
+		const resumed = statusContentToEditorHtml(
+			'<!-- wp:paragraph --><p>Draft text</p><!-- /wp:paragraph -->'
+		);
+		expect( isBlankEditorHtml( resumed ) ).toBe( false );
 	} );
 } );
