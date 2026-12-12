@@ -258,9 +258,7 @@ class QuickPostr {
 				'sanitize_callback' => static function ( $value ): string {
 					return '' === (string) $value || '0' === (string) $value ? '' : '1';
 				},
-				'auth_callback'     => function () {
-					return current_user_can( 'edit_posts' );
-				},
+				'auth_callback'     => array( $this, 'can_flag_post' ),
 			)
 		);
 	}
@@ -283,6 +281,18 @@ class QuickPostr {
 		( new QuickPostr_Manifest() )->schedule_cleanup();
 
 		update_option( self::VERSION_OPTION, QUICKPOSTR_VERSION, true );
+	}
+
+	/**
+	 * Whether the current user may set the composer flag on this post.
+	 *
+	 * @param bool   $allowed   Whether the user can add the meta, as filtered so far.
+	 * @param string $meta_key  The meta key.
+	 * @param int    $object_id The post ID.
+	 * @return bool
+	 */
+	public function can_flag_post( $allowed, $meta_key, $object_id ): bool {
+		return current_user_can( 'edit_post', (int) $object_id );
 	}
 
 	/**

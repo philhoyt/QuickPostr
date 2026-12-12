@@ -148,7 +148,14 @@ class QuickPostr_Extensions {
 		if ( null !== $problem ) {
 			_doing_it_wrong(
 				'quickpostr_register_extension',
-				esc_html( sprintf( '%1$s: %2$s', $name, $problem ) ),
+				esc_html(
+					sprintf(
+						/* translators: 1: extension name, 2: why the definition was rejected. */
+						__( '%1$s: %2$s', 'quickpostr' ),
+						$name,
+						$problem
+					)
+				),
 				esc_html( self::SINCE )
 			);
 			return false;
@@ -174,25 +181,25 @@ class QuickPostr_Extensions {
 	 */
 	private static function validate( string $name, array $args ): ?string {
 		if ( ! preg_match( '/^[a-z0-9-]+$/', $name ) ) {
-			return 'the name must match [a-z0-9-]+';
+			return __( 'the name must match [a-z0-9-]+', 'quickpostr' );
 		}
 		if ( in_array( $name, self::RESERVED, true ) ) {
-			return 'the name is reserved for a built-in chip';
+			return __( 'the name is reserved for a built-in chip', 'quickpostr' );
 		}
 		if ( isset( self::$extensions[ $name ] ) ) {
-			return 'an extension with this name is already registered';
+			return __( 'an extension with this name is already registered', 'quickpostr' );
 		}
 		if ( empty( $args['script'] ) || ! is_string( $args['script'] ) ) {
-			return 'script must be a registered script handle';
+			return __( 'script must be a registered script handle', 'quickpostr' );
 		}
 		if ( ! isset( $args['schema'] ) || ! is_array( $args['schema'] ) || empty( $args['schema']['type'] ) ) {
-			return 'schema must be a JSON Schema array with a type';
+			return __( 'schema must be a JSON Schema array with a type', 'quickpostr' );
 		}
 		if ( ! isset( $args['save_callback'] ) || ! is_callable( $args['save_callback'] ) ) {
-			return 'save_callback must be callable';
+			return __( 'save_callback must be callable', 'quickpostr' );
 		}
 		if ( isset( $args['config'] ) && ! is_callable( $args['config'] ) ) {
-			return 'config must be callable when given';
+			return __( 'config must be callable when given', 'quickpostr' );
 		}
 		return null;
 	}

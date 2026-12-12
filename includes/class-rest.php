@@ -509,10 +509,9 @@ class QuickPostr_Rest {
 	/**
 	 * Register the like toggle route.
 	 *
-	 * Public endpoint — `permission_callback` is `__return_true` on purpose:
-	 * anonymous visitors are allowed to like, so there is no capability to
-	 * check. Auth is handled inside toggle_like so both logged-in users (toggle)
-	 * and anonymous visitors (name + email, one-way) can like. The anonymous
+	 * Public endpoint: check_like_permission() admits anyone, logged in or
+	 * not, but only for a publicly viewable post. toggle_like() then lets
+	 * logged-in users toggle and anonymous visitors (name + email) like once. The anonymous
 	 * path is bounded by per-post dedupe (email and IP hash), a per-IP rate
 	 * limit, and length caps on the submitted fields.
 	 */
@@ -523,7 +522,7 @@ class QuickPostr_Rest {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'toggle_like' ),
-				'permission_callback' => '__return_true',
+				'permission_callback' => array( $this, 'check_like_permission' ),
 				'args'                => array(
 					'id'    => self::id_arg(),
 					// A custom sanitize_callback replaces core's schema handling
@@ -549,6 +548,31 @@ class QuickPostr_Rest {
 	}
 
 	/**
+	 * Permission for the like route: anyone, on a publicly viewable post.
+	 *
+	 * Anonymous visitors may like, so there is no capability to check. The
+	 * post is judged on public visibility, not post_status alone: a `publish`
+	 * object of a non-public post type must look exactly like a missing one,
+	 * otherwise this unauthenticated route enumerates them.
+	 *
+	 * @param \WP_REST_Request $request The REST request.
+	 * @return true|\WP_Error True, or a 404 for a missing or non-public post.
+	 */
+	public function check_like_permission( \WP_REST_Request $request ): bool|\WP_Error {
+		$post = get_post( absint( $request->get_param( 'id' ) ) );
+
+		if ( ! $post || ! is_post_publicly_viewable( $post ) ) {
+			return new \WP_Error(
+				'rest_post_not_found',
+				esc_html__( 'Post not found.', 'quickpostr' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		return true;
+	}
+
+	/**
 	 * Toggle or create a like-comment for the current user or visitor.
 	 *
 	 * Logged-in users: toggle (create or delete). Anonymous visitors: create
@@ -560,18 +584,6 @@ class QuickPostr_Rest {
 	 */
 	public function toggle_like( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$post_id = absint( $request->get_param( 'id' ) );
-		$post    = get_post( $post_id );
-
-		// Judged on public visibility, not post_status alone: a `publish`
-		// object of a non-public post type must look exactly like a missing
-		// one, otherwise this unauthenticated route enumerates them.
-		if ( ! $post || ! is_post_publicly_viewable( $post ) ) {
-			return new \WP_Error(
-				'rest_post_not_found',
-				esc_html__( 'Post not found.', 'quickpostr' ),
-				array( 'status' => 404 )
-			);
-		}
 
 		$liked = is_user_logged_in()
 			? $this->toggle_user_like( $post_id )
@@ -1101,7 +1113,7 @@ class QuickPostr_Rest {
 		if ( ! is_user_logged_in() ) {
 			return new \WP_Error(
 				'rest_forbidden',
-				esc_html__( 'You must be logged in to access QuickPostr settings.', 'quickpostr' ),
+				esc_html__( 'You must be logged in to use QuickPostr.', 'quickpostr' ),
 				array( 'status' => 401 )
 			);
 		}

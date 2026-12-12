@@ -2,7 +2,7 @@
 /**
  * Integration coverage for the public like endpoint.
  *
- * This route is `permission_callback => '__return_true'` — the only
+ * This route admits anonymous visitors (check_like_permission()) — the only
  * unauthenticated write the plugin exposes — so it is tested against a real
  * database rather than mocks. SEC-01 slipped through a mocked suite that
  * covered each dedupe helper in isolation but never the route end to end.
