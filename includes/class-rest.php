@@ -38,6 +38,12 @@ class QuickPostr_Rest {
 	const LIKE_COUNT_META = '_quickpostr_like_count';
 
 	/**
+	 * Seconds an anonymous like holds its per-client lock before another
+	 * request may take it over, should the holder die mid-request.
+	 */
+	const LIKE_LOCK_TTL = 10;
+
+	/**
 	 * Per-request cache of the current user's like comment IDs, keyed by post
 	 * ID. Primed in bulk from the_posts so a feed of N posts costs one comment
 	 * query rather than N. Static so the instance created in render.php shares
@@ -549,43 +555,24 @@ class QuickPostr_Rest {
 				);
 			}
 
-			if ( $this->like_rate_limit_exceeded( $ip ) ) {
-				return new \WP_Error(
-					'rest_like_rate_limited',
-					esc_html__( 'Too many likes. Please try again in a minute.', 'quickpostr' ),
-					array( 'status' => 429 )
-				);
+			// The rate limit and the dedupe are both read-then-write. Holding
+			// a per-subject lock for the rest of this branch serialises one
+			// client's requests, so parallel requests cannot all pass the
+			// checks before the first insert lands. A request that finds the
+			// lock taken is the parallel one and gets the rate-limit answer.
+			$lock = self::like_lock_name( $ip );
+			if ( ! QuickPostr_Lock::acquire( $lock, self::LIKE_LOCK_TTL ) ) {
+				return $this->like_rate_limited_error();
 			}
 
-			$already_liked = $this->anonymous_like_already_exists( $post_id, $email, $ip );
-
-			if ( $already_liked ) {
-				return rest_ensure_response(
-					array(
-						'liked' => true,
-						'count' => $this->get_like_count( $post_id ),
-					)
-				);
+			try {
+				$result = $this->add_anonymous_like( $post_id, $name, $email, $ip );
+			} finally {
+				QuickPostr_Lock::release( $lock );
 			}
 
-			// The raw IP is deliberately not stored. Dedupe only needs equality,
-			// so a salted hash serves the same purpose without retaining an
-			// identifier that would otherwise need exporting and erasing. The
-			// visitor's name lives only in comment_author, which core's eraser
-			// anonymises — it is not repeated in comment_content.
-			$comment_id = wp_insert_comment(
-				array(
-					'comment_post_ID'      => $post_id,
-					'comment_author'       => $name,
-					'comment_author_email' => $email,
-					'comment_type'         => 'quickpostr_like',
-					'comment_content'      => $this->like_comment_content(),
-					'comment_approved'     => 1,
-				)
-			);
-
-			if ( $comment_id ) {
-				update_comment_meta( (int) $comment_id, self::LIKE_IP_META, $this->hash_ip( $ip ) );
+			if ( $result instanceof \WP_Error ) {
+				return $result;
 			}
 
 			$liked = true;
@@ -596,6 +583,58 @@ class QuickPostr_Rest {
 				'liked' => $liked,
 				'count' => $this->refresh_like_count( $post_id ),
 			)
+		);
+	}
+
+	/**
+	 * Record an anonymous like once the caller holds the subject's lock.
+	 *
+	 * @param int    $post_id The post being liked.
+	 * @param string $name    Visitor name.
+	 * @param string $email   Visitor email, may be empty.
+	 * @param string $ip      Originating IP address.
+	 * @return true|\WP_Error True when the post is liked (now or already).
+	 */
+	private function add_anonymous_like( int $post_id, string $name, string $email, string $ip ): bool|\WP_Error {
+		if ( $this->like_rate_limit_exceeded( $ip ) ) {
+			return $this->like_rate_limited_error();
+		}
+
+		if ( $this->anonymous_like_already_exists( $post_id, $email, $ip ) ) {
+			return true;
+		}
+
+		// The raw IP is deliberately not stored. Dedupe only needs equality,
+		// so a salted hash serves the same purpose without retaining an
+		// identifier that would otherwise need exporting and erasing. The
+		// visitor's name lives only in comment_author, which core's eraser
+		// anonymises — it is not repeated in comment_content. The hash goes in
+		// with the row (comment_meta) so no request sees the row without it.
+		wp_insert_comment(
+			array(
+				'comment_post_ID'      => $post_id,
+				'comment_author'       => $name,
+				'comment_author_email' => $email,
+				'comment_type'         => 'quickpostr_like',
+				'comment_content'      => $this->like_comment_content(),
+				'comment_approved'     => 1,
+				'comment_meta'         => array( self::LIKE_IP_META => self::hash_ip( $ip ) ),
+			)
+		);
+
+		return true;
+	}
+
+	/**
+	 * The 429 answer for an exhausted or contended like allowance.
+	 *
+	 * @return \WP_Error
+	 */
+	private function like_rate_limited_error(): \WP_Error {
+		return new \WP_Error(
+			'rest_like_rate_limited',
+			esc_html__( 'Too many likes. Please try again in a minute.', 'quickpostr' ),
+			array( 'status' => 429 )
 		);
 	}
 
@@ -633,7 +672,7 @@ class QuickPostr_Rest {
 			return false;
 		}
 
-		$key   = 'quickpostr_like_rate_' . md5( $this->hash_ip( $ip ) );
+		$key   = 'quickpostr_like_rate_' . md5( self::hash_ip( $ip ) );
 		$count = (int) get_transient( $key );
 
 		if ( $count >= $limit ) {
@@ -875,7 +914,7 @@ class QuickPostr_Rest {
 			array(
 				'post_id'    => $post_id,
 				'meta_key'   => self::LIKE_IP_META,   // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- indexed meta key, single-row lookup bounded by number => 1.
-				'meta_value' => $this->hash_ip( $ip ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- exact match on a hash, not a LIKE.
+				'meta_value' => self::hash_ip( $ip ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- exact match on a hash, not a LIKE.
 				'user_id'    => 0,
 				'type'       => 'quickpostr_like',
 				'status'     => 'approve',
@@ -900,8 +939,18 @@ class QuickPostr_Rest {
 	 * @param string $ip Raw IP address.
 	 * @return string
 	 */
-	private function hash_ip( string $ip ): string {
+	private static function hash_ip( string $ip ): string {
 		return wp_hash( 'quickpostr_like_ip|' . self::like_ip_subject( $ip ) );
+	}
+
+	/**
+	 * Name of the lock serialising one client's anonymous likes.
+	 *
+	 * @param string $ip Raw IP address.
+	 * @return string
+	 */
+	public static function like_lock_name( string $ip ): string {
+		return 'like|' . self::hash_ip( $ip );
 	}
 
 	/**

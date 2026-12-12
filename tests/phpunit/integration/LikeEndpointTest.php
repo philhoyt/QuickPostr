@@ -139,6 +139,66 @@ final class LikeEndpointTest extends QuickPostrTestCase {
 		$this->assertSame( 429, $this->like( array( 'name' => 'Bot' ), $posts[1] )->get_status() );
 	}
 
+	/**
+	 * SEC-06 (2026-12-11 audit): a request that arrives while another from the
+	 * same client holds the lock is the parallel one. It must not insert.
+	 */
+	public function test_a_parallel_request_from_one_client_is_refused(): void {
+		$lock = \QuickPostr_Rest::like_lock_name( '203.0.113.5' );
+		$this->assertTrue( \QuickPostr_Lock::acquire( $lock, 10 ) );
+
+		$response = $this->like( array( 'name' => 'Racer' ) );
+
+		\QuickPostr_Lock::release( $lock );
+
+		$this->assertSame( 429, $response->get_status() );
+		$this->assertSame( 0, ( new \QuickPostr_Rest() )->get_like_count( $this->post_id ) );
+	}
+
+	public function test_the_lock_is_released_after_a_like(): void {
+		$this->like( array( 'name' => 'Ada' ) );
+
+		$this->assertTrue(
+			\QuickPostr_Lock::acquire( \QuickPostr_Rest::like_lock_name( '203.0.113.5' ), 10 ),
+			'The like route must release its lock.'
+		);
+	}
+
+	public function test_the_lock_is_released_after_a_refusal(): void {
+		add_filter( 'quickpostr_like_rate_limit', static fn() => 1 );
+		$this->like( array( 'name' => 'Ada' ) );
+		$this->assertSame( 429, $this->like( array( 'name' => 'Ada' ), self::factory()->post->create( array( 'post_status' => 'publish' ) ) )->get_status() );
+
+		$this->assertTrue( \QuickPostr_Lock::acquire( \QuickPostr_Rest::like_lock_name( '203.0.113.5' ), 10 ) );
+	}
+
+	public function test_an_abandoned_lock_is_taken_over_after_its_ttl(): void {
+		global $wpdb;
+		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- seeds an abandoned lock row.
+			$wpdb->options,
+			array(
+				'option_name'  => \QuickPostr_Lock::key( \QuickPostr_Rest::like_lock_name( '203.0.113.5' ) ),
+				'option_value' => (string) ( time() - 60 ),
+				'autoload'     => 'off',
+			)
+		);
+
+		$response = $this->like( array( 'name' => 'Ada' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 1, $response->get_data()['count'] );
+	}
+
+	public function test_a_lock_is_exclusive_until_released(): void {
+		$this->assertTrue( \QuickPostr_Lock::acquire( 'test-lock', 10 ) );
+		$this->assertFalse( \QuickPostr_Lock::acquire( 'test-lock', 10 ) );
+
+		\QuickPostr_Lock::release( 'test-lock' );
+
+		$this->assertTrue( \QuickPostr_Lock::acquire( 'test-lock', 10 ) );
+		\QuickPostr_Lock::release( 'test-lock' );
+	}
+
 	public function test_the_raw_ip_is_never_stored(): void {
 		$this->like( array( 'name' => 'Ada' ) );
 

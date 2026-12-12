@@ -25,6 +25,7 @@ define( 'QUICKPOSTR_URL', plugin_dir_url( __FILE__ ) );
 
 require_once QUICKPOSTR_PATH . 'includes/class-quickpostr.php';
 require_once QUICKPOSTR_PATH . 'includes/class-settings.php';
+require_once QUICKPOSTR_PATH . 'includes/class-lock.php';
 require_once QUICKPOSTR_PATH . 'includes/class-rest.php';
 require_once QUICKPOSTR_PATH . 'includes/class-manifest.php';
 require_once QUICKPOSTR_PATH . 'includes/class-privacy.php';
