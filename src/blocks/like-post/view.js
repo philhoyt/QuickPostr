@@ -193,8 +193,8 @@ import { __ } from '@wordpress/i18n';
 	}
 
 	/**
-	 * Reflect liked state on the button. The accessible name stays constant
-	 * ("Like this post"); aria-pressed carries the state. Once an anonymous
+	 * Reflect liked state on the button. The accessible name stays "Like
+	 * this post" plus the count; aria-pressed carries the state. Once an anonymous
 	 * visitor has liked, the button no longer opens the dialog, so drop
 	 * aria-haspopup.
 	 *

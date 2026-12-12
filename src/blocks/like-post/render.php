@@ -61,7 +61,6 @@ $qp_wrapper_attributes = get_block_wrapper_attributes(
 	<button
 		type="button"
 		class="qp-like-post__button<?php echo $qp_liked ? ' is-liked' : ''; ?>"
-		aria-label="<?php esc_attr_e( 'Like this post', 'quickpostr' ); ?>"
 		<?php if ( $qp_logged_in ) : ?>
 		aria-pressed="<?php echo $qp_liked ? 'true' : 'false'; ?>"
 		<?php else : ?>
@@ -81,6 +80,7 @@ $qp_wrapper_attributes = get_block_wrapper_attributes(
 		>
 			<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
 		</svg>
+		<span class="qp-like-post__label"><?php esc_html_e( 'Like this post', 'quickpostr' ); ?></span>
 		<span class="qp-like-post__count"><?php echo esc_html( (string) $qp_like_count ); ?></span>
 	</button>
 </div>
