@@ -99,7 +99,6 @@ wp_add_inline_script(
 // Block wrapper attributes (handles align, color, spacing supports).
 $qp_wrapper_attributes = get_block_wrapper_attributes(
 	array(
-		'id'    => 'quickpostr-composer',
 		'class' => 'quickpostr-composer-root',
 	)
 );
