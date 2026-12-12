@@ -4,6 +4,17 @@ import useGeoLocation from '../hooks/useGeoLocation.js';
 import useNominatimSearch from '../hooks/useNominatimSearch.js';
 
 /**
+ * Whether lookups go to OpenStreetMap Nominatim. Only GeoTagr's Google
+ * setting with a server proxy goes elsewhere; the hooks make the same check.
+ *
+ * @return {boolean} True when Nominatim answers the search.
+ */
+function usesNominatim() {
+	const geoConfig = window.quickpostrConfig?.geoTagrGeocoding;
+	return ! ( geoConfig?.provider === 'google' && geoConfig?.proxyUrl );
+}
+
+/**
  * Location control for the composer meta bar.
  *
  * The button is always mounted and acts purely as a toggle: click to open the
@@ -320,6 +331,22 @@ export default function GeoChip( {
 								);
 							} ) }
 						</ul>
+					) }
+
+					{ results.length > 0 && usesNominatim() && (
+						<p className="qp-geo-search__attribution">
+							{ '© ' }
+							<a
+								href="https://www.openstreetmap.org/copyright"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								{ __(
+									'OpenStreetMap contributors',
+									'quickpostr'
+								) }
+							</a>
+						</p>
 					) }
 
 					{ query.trim() && (

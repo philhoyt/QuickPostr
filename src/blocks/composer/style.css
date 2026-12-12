@@ -1395,6 +1395,16 @@
 	color: var(--qp-text-muted);
 }
 
+.wp-block-quickpostr-composer .qp-geo-search__attribution {
+	margin: 4px 0 0;
+	font-size: 11px;
+	color: var(--qp-text-muted);
+}
+
+.wp-block-quickpostr-composer .qp-geo-search__attribution a {
+	color: inherit;
+}
+
 .wp-block-quickpostr-composer .qp-geo-search__results {
 	list-style: none;
 	margin: 0;
