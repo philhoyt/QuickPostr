@@ -62,6 +62,35 @@ class QuickPostr_Rest {
 		add_filter( 'the_posts', array( $this, 'prime_user_likes' ), 10, 1 );
 		add_action( 'deleted_comment', array( $this, 'refresh_like_count_for_comment' ), 10, 2 );
 		add_action( 'transition_comment_status', array( $this, 'refresh_like_count_on_status_change' ), 10, 3 );
+		add_action( 'deleted_user', array( $this, 'delete_user_likes' ), 10, 1 );
+	}
+
+	/**
+	 * Delete a deleted account's likes.
+	 *
+	 * Logged-in likes copy the account's name and email into wp_comments so
+	 * core's privacy tools can find them. Without this, that copy outlived the
+	 * account. Each deletion refreshes the post's cached count through the
+	 * deleted_comment hook.
+	 *
+	 * @param int $user_id The deleted user's ID.
+	 */
+	public function delete_user_likes( int $user_id ): void {
+		do {
+			$comment_ids = get_comments(
+				array(
+					'user_id' => $user_id,
+					'type'    => 'quickpostr_like',
+					'status'  => 'any',
+					'fields'  => 'ids',
+					'number'  => 100,
+				)
+			);
+
+			foreach ( $comment_ids as $comment_id ) {
+				wp_delete_comment( (int) $comment_id, true );
+			}
+		} while ( ! empty( $comment_ids ) );
 	}
 
 	/**

@@ -246,6 +246,34 @@ final class LikeEndpointTest extends QuickPostrTestCase {
 		$this->assertSame( $queries, get_num_queries() );
 	}
 
+	/**
+	 * PRV-03 (2026-12-11 audit): the email copied into a logged-in like must
+	 * not outlive the account.
+	 */
+	public function test_deleting_a_user_deletes_their_likes(): void {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+
+		$user_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		wp_set_current_user( $user_id );
+		$this->like();
+		wp_set_current_user( 0 );
+		$this->like( array( 'name' => 'Ada' ) );
+
+		wp_delete_user( $user_id );
+
+		$this->assertSame(
+			0,
+			(int) get_comments(
+				array(
+					'user_id' => $user_id,
+					'type'    => 'quickpostr_like',
+					'count'   => true,
+				)
+			)
+		);
+		$this->assertSame( 1, ( new \QuickPostr_Rest() )->get_like_count( $this->post_id ), 'Other likes stay.' );
+	}
+
 	public function test_the_raw_ip_is_never_stored(): void {
 		$this->like( array( 'name' => 'Ada' ) );
 
