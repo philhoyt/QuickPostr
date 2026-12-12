@@ -3,6 +3,9 @@
     "description": "A front-end, social-style post composer for WordPress.",
     "type": "wordpress-plugin",
     "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.1"
+    },
     "require-dev": {
         "squizlabs/php_codesniffer": "^3.10",
         "wp-coding-standards/wpcs": "^3.4.1",
