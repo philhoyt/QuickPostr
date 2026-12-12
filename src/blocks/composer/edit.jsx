@@ -16,33 +16,89 @@ import { getModes } from './modes.js';
 
 const MODES = getModes();
 
+/**
+ * Mockup of the empty upload area for a media mode.
+ *
+ * @param {Object} props
+ * @param {string} props.label Prompt text.
+ */
+function UploadZonePreview( { label } ) {
+	return (
+		<div className="quickpostr-composer-preview__upload-zone">
+			<span>+</span>
+			<span>{ label }</span>
+		</div>
+	);
+}
+
+/**
+ * Mockup of the body of each mode's composer, keyed by mode value.
+ */
+const PREVIEWS = {
+	status: ( { placeholderText } ) => (
+		<div className="quickpostr-composer-preview__textarea">
+			{ placeholderText }
+		</div>
+	),
+	photo: () => (
+		<UploadZonePreview label={ __( 'Tap to add a photo', 'quickpostr' ) } />
+	),
+	video: () => (
+		<UploadZonePreview label={ __( 'Tap to add a video', 'quickpostr' ) } />
+	),
+	link: () => (
+		<div className="quickpostr-composer-preview__textarea">
+			{ __( 'Paste a URL…', 'quickpostr' ) }
+		</div>
+	),
+};
+
+/**
+ * Inspector panel for the block attributes.
+ *
+ * @param {Object}                  props
+ * @param {Object}                  props.attributes
+ * @param {(attrs: Object) => void} props.setAttributes
+ */
+function ComposerSettingsPanel( { attributes, setAttributes } ) {
+	const { defaultMode, placeholderText } = attributes;
+
+	return (
+		<InspectorControls>
+			<PanelBody title={ __( 'Composer Settings', 'quickpostr' ) }>
+				<RadioControl
+					label={ __( 'Default Mode', 'quickpostr' ) }
+					selected={ defaultMode }
+					options={ MODES }
+					onChange={ ( value ) =>
+						setAttributes( { defaultMode: value } )
+					}
+				/>
+				<TextControl
+					label={ __( 'Placeholder Text', 'quickpostr' ) }
+					value={ placeholderText }
+					onChange={ ( value ) =>
+						setAttributes( { placeholderText: value } )
+					}
+				/>
+			</PanelBody>
+		</InspectorControls>
+	);
+}
+
 export default function Edit( { attributes, setAttributes } ) {
 	const { defaultMode, placeholderText } = attributes;
 	const blockProps = useBlockProps( {
 		className: 'quickpostr-composer-preview',
 	} );
+	const Preview = PREVIEWS[ defaultMode ];
 
 	return (
 		<>
-			<InspectorControls>
-				<PanelBody title={ __( 'Composer Settings', 'quickpostr' ) }>
-					<RadioControl
-						label={ __( 'Default Mode', 'quickpostr' ) }
-						selected={ defaultMode }
-						options={ MODES }
-						onChange={ ( value ) =>
-							setAttributes( { defaultMode: value } )
-						}
-					/>
-					<TextControl
-						label={ __( 'Placeholder Text', 'quickpostr' ) }
-						value={ placeholderText }
-						onChange={ ( value ) =>
-							setAttributes( { placeholderText: value } )
-						}
-					/>
-				</PanelBody>
-			</InspectorControls>
+			<ComposerSettingsPanel
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+			/>
 
 			<div { ...blockProps }>
 				<Notice
@@ -73,34 +129,8 @@ export default function Edit( { attributes, setAttributes } ) {
 						) ) }
 					</div>
 
-					{ defaultMode === 'status' && (
-						<div className="quickpostr-composer-preview__textarea">
-							{ placeholderText }
-						</div>
-					) }
-
-					{ defaultMode === 'photo' && (
-						<div className="quickpostr-composer-preview__upload-zone">
-							<span>+</span>
-							<span>
-								{ __( 'Tap to add a photo', 'quickpostr' ) }
-							</span>
-						</div>
-					) }
-
-					{ defaultMode === 'video' && (
-						<div className="quickpostr-composer-preview__upload-zone">
-							<span>+</span>
-							<span>
-								{ __( 'Tap to add a video', 'quickpostr' ) }
-							</span>
-						</div>
-					) }
-
-					{ defaultMode === 'link' && (
-						<div className="quickpostr-composer-preview__textarea">
-							{ __( 'Paste a URL…', 'quickpostr' ) }
-						</div>
+					{ Preview && (
+						<Preview placeholderText={ placeholderText } />
 					) }
 
 					<div className="quickpostr-composer-preview__footer">
