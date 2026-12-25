@@ -21,6 +21,7 @@ import { config } from './config.js';
  * @param {(title: string) => void}                                           root0.onTitleChange
  * @param {(state: {autoTitle: string, text: string, busy: boolean}) => void} root0.onStateChange
  * @param {() => Object}                                                      root0.collectExtensions
+ * @param {boolean}                                                           root0.canPostWithoutText
  */
 export default function TextComposer( {
 	onSuccess,
@@ -29,6 +30,7 @@ export default function TextComposer( {
 	onTitleChange,
 	onStateChange,
 	collectExtensions,
+	canPostWithoutText = false,
 } ) {
 	const editorRef = useRef( null );
 
@@ -70,14 +72,15 @@ export default function TextComposer( {
 
 	function handleSubmit() {
 		const plain = editorRef.current?.innerText?.trim() ?? '';
-		if ( ! plain || submitting ) {
+		if ( ( ! plain && ! canPostWithoutText ) || submitting ) {
 			return;
 		}
 
 		// The guard above reads the live DOM, so the payload must too. Falling
 		// back to state alone risks passing the guard on visible text while
 		// posting empty content, which WordPress rejects with "Content, title,
-		// and excerpt are empty."
+		// and excerpt are empty." Empty content is only sent on purpose, with
+		// a standalone extension's value, which the server lets through.
 		const content = buildStatusContent(
 			html || editorRef.current?.innerHTML || ''
 		);
@@ -101,6 +104,7 @@ export default function TextComposer( {
 	}
 
 	const hasContent =
+		canPostWithoutText ||
 		( editorRef.current?.innerText?.trim() ?? '' ).length > 0;
 
 	return (

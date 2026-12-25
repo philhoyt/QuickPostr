@@ -6,6 +6,7 @@
  */
 import {
 	collectExtensionFields,
+	hasStandaloneValue,
 	initialValueFor,
 	resetValues,
 	seedValues,
@@ -28,6 +29,7 @@ function ext( name, overrides = {} ) {
 		isEmpty: ( v ) => v === null || v === undefined || v === '',
 		serialize: ( v ) => v,
 		persist: false,
+		standalone: false,
 		chip: () => null,
 		tray: null,
 		...overrides,
@@ -136,6 +138,64 @@ describe( 'collectExtensionFields', () => {
 		expect(
 			collectExtensionFields( extensions, { a: 'x' }, 'status' )
 		).toEqual( {} );
+	} );
+} );
+
+describe( 'hasStandaloneValue', () => {
+	let error;
+
+	beforeEach( () => {
+		error = jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+	} );
+
+	afterEach( () => {
+		error.mockRestore();
+	} );
+
+	const watched = ( overrides = {} ) =>
+		ext( 'watched', { standalone: true, ...overrides } );
+
+	it( 'is true when a standalone extension has a value', () => {
+		expect(
+			hasStandaloneValue( [ watched() ], { watched: 603 }, 'status' )
+		).toBe( true );
+	} );
+
+	it( 'is false when the standalone value is empty', () => {
+		expect(
+			hasStandaloneValue( [ watched() ], { watched: null }, 'status' )
+		).toBe( false );
+	} );
+
+	it( 'ignores a set value on an extension that is not standalone', () => {
+		expect(
+			hasStandaloneValue(
+				[ ext( 'mood' ), watched() ],
+				{ mood: 'calm', watched: null },
+				'status'
+			)
+		).toBe( false );
+	} );
+
+	it( 'is false when the extension is not active in the mode', () => {
+		expect(
+			hasStandaloneValue(
+				[ watched( { modes: [ 'photo' ] } ) ],
+				{ watched: 603 },
+				'status'
+			)
+		).toBe( false );
+	} );
+
+	it( 'is false when serialize throws, since nothing would be sent', () => {
+		const broken = watched( {
+			serialize: () => {
+				throw new Error( 'boom' );
+			},
+		} );
+		expect(
+			hasStandaloneValue( [ broken ], { watched: 603 }, 'status' )
+		).toBe( false );
 	} );
 } );
 
