@@ -71,6 +71,7 @@ Settings > QuickPostr:
 | Front-End Post Management | on | Turns the Edit and Delete actions in the Post Actions block on or off. |
 | Strip Photo Metadata | on | Removes EXIF and XMP from JPEG, PNG and WebP uploads with `Imagick::stripImage()`, after applying EXIF orientation to the pixels. Skipped without a message when Imagick is missing. |
 | Composer Page | none | The page holding the Composer block. It is the web app's start page and where shared photos land. |
+| Chip Order | title, date, then companions | The order of the chips above the composer. Move a row with its up and down buttons. A companion activated later is added at the end. |
 
 The page also reports whether GeoTagr and Better Bookmarks are active. Settings are stored in one `wp_options` row, `quickpostr_settings`.
 

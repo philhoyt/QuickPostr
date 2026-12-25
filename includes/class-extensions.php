@@ -146,6 +146,8 @@ class QuickPostr_Extensions {
 	 *     @type callable|null $config        Returns an array for quickpostrConfig.extensions[ $name ]. Optional.
 	 *     @type bool          $standalone    Whether a value alone makes a post worth saving, so a status
 	 *                                        may be posted with no text. Optional, default false. Since 0.23.0.
+	 *     @type string        $label         Name shown for the chip under Settings > QuickPostr > Chip Order.
+	 *                                        Optional; the extension name is used when absent. Since 0.24.0.
 	 * }
 	 * @return bool False, with a _doing_it_wrong() notice, when the definition is rejected.
 	 */
@@ -174,6 +176,7 @@ class QuickPostr_Extensions {
 			'save_callback' => $args['save_callback'],
 			'config'        => $args['config'] ?? null,
 			'standalone'    => $args['standalone'] ?? false,
+			'label'         => isset( $args['label'] ) && is_string( $args['label'] ) ? $args['label'] : '',
 		);
 
 		return true;

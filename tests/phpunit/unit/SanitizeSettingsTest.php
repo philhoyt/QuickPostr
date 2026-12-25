@@ -101,4 +101,37 @@ final class SanitizeSettingsTest extends TestCase {
 		$this->assertFalse( $off['hide_admin_bar_admins'] );
 		$this->assertFalse( $off['front_end_edit'] );
 	}
+
+	public function test_chip_order_defaults_to_empty(): void {
+		$result = $this->settings->sanitize_settings( array() );
+		$this->assertSame( array(), $result['chip_order'] );
+	}
+
+	public function test_chip_order_keeps_valid_keys_in_order(): void {
+		$result = $this->settings->sanitize_settings(
+			array( 'chip_order' => array( 'rating', 'date', 'geo', 'title' ) )
+		);
+		$this->assertSame( array( 'rating', 'date', 'geo', 'title' ), $result['chip_order'] );
+	}
+
+	public function test_chip_order_drops_malformed_and_repeated_keys(): void {
+		$result = $this->settings->sanitize_settings(
+			array( 'chip_order' => array( 'date', '<script>', 'Date', 7, array( 'x' ), 'date', 'my-chip' ) )
+		);
+		$this->assertSame( array( 'date', 'my-chip' ), $result['chip_order'] );
+	}
+
+	public function test_chip_order_that_is_not_a_list_becomes_empty(): void {
+		$result = $this->settings->sanitize_settings( array( 'chip_order' => 'date' ) );
+		$this->assertSame( array(), $result['chip_order'] );
+	}
+
+	public function test_chip_order_is_capped(): void {
+		$keys = array();
+		for ( $i = 0; $i < QuickPostr_Settings::MAX_CHIPS + 10; $i++ ) {
+			$keys[] = 'chip-' . $i;
+		}
+		$result = $this->settings->sanitize_settings( array( 'chip_order' => $keys ) );
+		$this->assertCount( QuickPostr_Settings::MAX_CHIPS, $result['chip_order'] );
+	}
 }
