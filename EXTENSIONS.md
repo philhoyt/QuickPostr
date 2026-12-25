@@ -85,7 +85,7 @@ add_filter( 'quickpostr_generated_title', function ( string $title, WP_Post $pos
 }, 10, 4 );
 ```
 
-Since 0.23.0. Filters the title QuickPostr generates for a composer post: the opening words of the text, or "Status — 25 December 2026" when there is no text. `$format_term` is `status`, `photo`, `video` or `link`.
+Since 0.23.0. Filters the title QuickPostr generates for a composer post: the opening words of the text, or "Status — {date}" when there is no text. `$format_term` is `status`, `photo`, `video` or `link`.
 
 - It is never applied to a title the author typed in the title chip.
 - Save callbacks have already run when it fires, on create and on update, so build the title from what your callback stored. Do not call an outside service here.
