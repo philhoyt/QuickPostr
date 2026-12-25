@@ -384,8 +384,26 @@ class QuickPostr {
 
 		// Otherwise generate the authoritative title. The composer sends an
 		// empty title in that case — PHP owns the canonical value.
-		$date  = wp_date( self::title_date_format(), strtotime( $post->post_date ) );
-		$title = $this->generate_title( $post->post_content, $format_term, $date );
+		$date      = wp_date( self::title_date_format(), strtotime( $post->post_date ) );
+		$generated = $this->generate_title( $post->post_content, $format_term, $date );
+
+		/**
+		 * Filters the title QuickPostr generates for a composer post.
+		 *
+		 * Not applied to a title the author typed. Extension save callbacks
+		 * have already run, so a companion can build the title from what it
+		 * just saved ("Watched Severance S1E3"). An empty or non-string
+		 * result falls back to the generated title.
+		 *
+		 * @since 0.23.0
+		 *
+		 * @param string           $generated   The generated title.
+		 * @param \WP_Post         $post        The post.
+		 * @param \WP_REST_Request $request     The REST request.
+		 * @param string           $format_term The post's source term (status, photo, …).
+		 */
+		$filtered = apply_filters( 'quickpostr_generated_title', $generated, $post, $request, $format_term );
+		$title    = self::usable_title( $filtered, $generated );
 
 		if ( $title ) {
 			wp_update_post(
@@ -395,6 +413,21 @@ class QuickPostr {
 				)
 			);
 		}
+	}
+
+	/**
+	 * A filtered title when it is usable, otherwise the fallback.
+	 *
+	 * A filter can return anything, whatever its docblock promises.
+	 *
+	 * @param mixed  $candidate What the quickpostr_generated_title filter returned.
+	 * @param string $fallback  The title QuickPostr generated.
+	 * @return string
+	 */
+	private static function usable_title( mixed $candidate, string $fallback ): string {
+		$candidate = is_string( $candidate ) ? trim( wp_strip_all_tags( $candidate ) ) : '';
+
+		return '' !== $candidate ? $candidate : $fallback;
 	}
 
 	/**

@@ -141,6 +141,88 @@ final class PostFieldsTest extends QuickPostrTestCase {
 		$this->assertSame( '1', get_post_meta( $post_id, '_quickpostr_custom_title', true ) );
 	}
 
+	/**
+	 * A status post body with no typed title.
+	 *
+	 * @return array
+	 */
+	private function untitled_body(): array {
+		return array(
+			'title'   => '',
+			'content' => 'A thought worth keeping.',
+			'status'  => 'publish',
+			'format'  => 'status',
+			'meta'    => array( '_quickpostr_post' => '1' ),
+		);
+	}
+
+	public function test_a_companion_can_replace_the_generated_title(): void {
+		$seen   = array();
+		$filter = static function ( $title, $post, $request, $format_term ) use ( &$seen ) {
+			$seen = array( $title, $post instanceof \WP_Post, $request instanceof WP_REST_Request, $format_term );
+			return 'Watched <b>Severance</b> S1E3 ';
+		};
+		add_filter( 'quickpostr_generated_title', $filter, 10, 4 );
+
+		$post_id = $this->create( $this->untitled_body() )->get_data()['id'];
+		remove_filter( 'quickpostr_generated_title', $filter, 10 );
+
+		$this->assertSame( array( 'A thought worth keeping.', true, true, 'status' ), $seen );
+		$this->assertSame( 'Watched Severance S1E3', get_post( $post_id )->post_title );
+		$this->assertEmpty(
+			get_post_meta( $post_id, '_quickpostr_custom_title', true ),
+			'A filtered title is still a generated one.'
+		);
+	}
+
+	/**
+	 * A companion's bad return must never cost the post its title.
+	 *
+	 * @dataProvider unusable_filtered_titles
+	 *
+	 * @param mixed $returned What the companion's filter returned.
+	 */
+	public function test_an_unusable_filtered_title_falls_back_to_the_generated_one( $returned ): void {
+		$filter = static fn() => $returned;
+		add_filter( 'quickpostr_generated_title', $filter );
+
+		$post_id = $this->create( $this->untitled_body() )->get_data()['id'];
+		remove_filter( 'quickpostr_generated_title', $filter );
+
+		$this->assertSame( 'A thought worth keeping.', get_post( $post_id )->post_title );
+	}
+
+	/**
+	 * Filter results that are not a usable title.
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public function unusable_filtered_titles(): array {
+		return array(
+			'empty string' => array( '' ),
+			'only markup'  => array( '<br>  ' ),
+			'null'         => array( null ),
+			'an array'     => array( array( 'Watched' ) ),
+		);
+	}
+
+	public function test_a_typed_title_is_never_filtered(): void {
+		$called = false;
+		$filter = static function () use ( &$called ) {
+			$called = true;
+			return 'Replaced';
+		};
+		add_filter( 'quickpostr_generated_title', $filter );
+
+		$body          = $this->untitled_body();
+		$body['title'] = 'My Very Own Headline';
+		$post_id       = $this->create( $body )->get_data()['id'];
+		remove_filter( 'quickpostr_generated_title', $filter );
+
+		$this->assertFalse( $called );
+		$this->assertSame( 'My Very Own Headline', get_post( $post_id )->post_title );
+	}
+
 	public function test_generated_titles_are_hidden_on_the_front_end(): void {
 		$response = $this->create(
 			array(
