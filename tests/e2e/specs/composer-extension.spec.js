@@ -116,6 +116,55 @@ test.describe( 'Composer: companion extension', () => {
 		}
 	} );
 
+	test( 'posts a status with no text when a standalone extension has a value', async ( {
+		page,
+		requestUtils,
+		composerPage,
+	} ) => {
+		const pin = `E2E pin ${ Date.now() }`;
+		let createdId = null;
+
+		try {
+			await page.goto( composerPage.link );
+			const root = page.locator( '.quickpostr-composer-root' );
+			await expect( root ).toBeVisible();
+
+			const post = root.getByRole( 'button', {
+				name: 'Post',
+				exact: true,
+			} );
+
+			// Nothing typed, nothing pinned: there is no post to make. A set
+			// value on an ordinary extension does not change that.
+			await expect( post ).toBeDisabled();
+			await root.getByRole( 'button', { name: 'Add note' } ).click();
+			await root.getByRole( 'textbox', { name: 'Note' } ).fill( 'n' );
+			await expect( post ).toBeDisabled();
+
+			await root.getByRole( 'button', { name: 'Add pin' } ).click();
+			await root.getByRole( 'textbox', { name: 'Pin' } ).fill( pin );
+			await expect( post ).toBeEnabled();
+
+			await post.click();
+
+			// The fixture titles the post from the saved pin, so the title is
+			// both the way to find it and proof the title filter ran after
+			// the save callback.
+			createdId = await waitForPost( requestUtils, pin );
+			const created = await requestUtils.rest( {
+				path: `/wp/v2/posts/${ createdId }`,
+				params: { context: 'edit' },
+			} );
+			expect( created.status ).toBe( 'publish' );
+			expect( created.content.raw ).toBe( '' );
+			expect( created.title.raw ).toBe( `Pinned ${ pin }` );
+		} finally {
+			if ( createdId ) {
+				await forceDelete( requestUtils, 'posts', createdId );
+			}
+		}
+	} );
+
 	test( 'still posts when the companion script is missing', async ( {
 		page,
 		requestUtils,
