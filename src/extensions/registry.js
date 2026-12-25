@@ -69,6 +69,7 @@ function normalize( name, definition ) {
 				? definition.serialize
 				: ( value ) => value,
 		persist: definition.persist === true,
+		standalone: definition.standalone === true,
 		chip: typeof definition.chip === 'function' ? definition.chip : null,
 		tray: typeof definition.tray === 'function' ? definition.tray : null,
 	};
@@ -143,7 +144,9 @@ export function resetExtensions() {
 
 if ( typeof window !== 'undefined' ) {
 	window.quickpostr = Object.freeze( {
-		apiVersion: 1,
+		// Additive: a companion checks `apiVersion >= n`, never equality.
+		// 2 added the `standalone` flag.
+		apiVersion: 2,
 		registerExtension,
 		getExtensions,
 		subscribe,

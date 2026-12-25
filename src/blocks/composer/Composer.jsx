@@ -16,7 +16,11 @@ import useExtensions from './useExtensions.js';
 import useExtensionValues from './hooks/useExtensionValues.js';
 import ExtensionChips from './ExtensionChips.jsx';
 import ExtensionTray from './ExtensionTray.jsx';
-import { collectExtensionFields, valueFor } from './extensions/collect.js';
+import {
+	collectExtensionFields,
+	hasStandaloneValue,
+	valueFor,
+} from './extensions/collect.js';
 import { config } from './config.js';
 
 /**
@@ -174,6 +178,9 @@ export default function Composer() {
 		title: titleOverride,
 		onTitleChange: setTitleOverride,
 		onStateChange: handleComposerState,
+		// A standalone extension's value is a post in its own right, so the
+		// status composer may submit with an empty body.
+		canPostWithoutText: hasStandaloneValue( extensions, extValues, mode ),
 		...( mode === 'photo' ? { initialPhoto: sharedPhoto } : {} ),
 	};
 

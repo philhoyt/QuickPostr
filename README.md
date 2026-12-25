@@ -51,7 +51,7 @@ Every mode has category and tag pickers with typeahead and inline creation, a ti
 
 ### Extensions
 
-Other plugins can add a control to the composer without changing QuickPostr. A companion registers an extension once in PHP, with a JSON Schema for its value and a callback that saves it, and once in JS, with a chip for the meta bar, a row above the body, or both. The value is sent with the post as `quickpostr_ext`, validated by core against the schema, and handed to the callback after the post is created. `quickpostr_post_saved` fires afterwards with the post and the saved values. Location, with GeoTagr, is built on this API. The contract is in [EXTENSIONS.md](EXTENSIONS.md); a complete minimal companion is in `tests/fixtures/quickpostr-test-extension/`.
+Other plugins can add a control to the composer without changing QuickPostr. A companion registers an extension once in PHP, with a JSON Schema for its value and a callback that saves it, and once in JS, with a chip for the meta bar, a row above the body, or both. The value is sent with the post as `quickpostr_ext`, validated by core against the schema, and handed to the callback after the post is created. `quickpostr_post_saved` fires afterwards with the post and the saved values. An extension can declare itself `standalone`, so that its value alone is enough to post a status with no text, and the `quickpostr_generated_title` filter lets a companion title the post from what it saved. Location, with GeoTagr, is built on this API. The contract is in [EXTENSIONS.md](EXTENSIONS.md); a complete minimal companion is in `tests/fixtures/quickpostr-test-extension/`.
 
 ### Sharing from a phone
 

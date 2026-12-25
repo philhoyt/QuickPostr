@@ -132,3 +132,28 @@ export function collectExtensionFields( extensions, extValues, mode ) {
 
 	return Object.keys( fields ).length ? { quickpostr_ext: fields } : {};
 }
+
+/**
+ * Whether a standalone extension has a value that will be sent in this mode.
+ *
+ * This is what lets a status go out with no text. It is decided from the
+ * request field itself, not from isEmpty() alone: a value whose serialize()
+ * throws is never sent, and the server only accepts an empty post that
+ * arrives with a standalone extension's key.
+ *
+ * @param {Object[]} extensions
+ * @param {Object}   extValues
+ * @param {string}   mode       'status', 'photo', 'video' or 'link'.
+ * @return {boolean} True when the post may be submitted without text.
+ */
+export function hasStandaloneValue( extensions, extValues, mode ) {
+	const sent =
+		collectExtensionFields( extensions, extValues, mode ).quickpostr_ext ??
+		{};
+
+	return extensions.some(
+		( extension ) =>
+			extension.standalone &&
+			Object.prototype.hasOwnProperty.call( sent, extension.name )
+	);
+}

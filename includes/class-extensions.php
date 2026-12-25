@@ -70,6 +70,10 @@ class QuickPostr_Extensions {
 		// for a GeoTagr that registers geo itself.
 		add_action( 'quickpostr_register_extensions', array( $this, 'register_geo' ), 5 );
 		add_action( 'rest_api_init', array( $this, 'register_field' ) );
+		add_filter( 'rest_pre_insert_post', array( $this, 'permit_standalone_post' ), 10, 2 );
+		// Priority 5: the permit is spent before anything else that runs on
+		// this hook can insert a post of its own.
+		add_action( 'rest_after_insert_post', array( self::class, 'revoke_empty_permit' ), 5, 0 );
 		// Priority 20: after QuickPostr::assign_source_terms() has set the
 		// title and source terms, so listeners see the finished post.
 		add_action( 'rest_after_insert_post', array( $this, 'fire_post_saved' ), 20, 3 );
@@ -140,6 +144,8 @@ class QuickPostr_Extensions {
 	 *     @type array         $schema        JSON Schema for this extension's value; must set 'type'. Required.
 	 *     @type callable      $save_callback Called as ( mixed $value, WP_Post $post ) after the post is inserted. Required.
 	 *     @type callable|null $config        Returns an array for quickpostrConfig.extensions[ $name ]. Optional.
+	 *     @type bool          $standalone    Whether a value alone makes a post worth saving, so a status
+	 *                                        may be posted with no text. Optional, default false. Since 0.23.0.
 	 * }
 	 * @return bool False, with a _doing_it_wrong() notice, when the definition is rejected.
 	 */
@@ -167,6 +173,7 @@ class QuickPostr_Extensions {
 			'schema'        => $args['schema'],
 			'save_callback' => $args['save_callback'],
 			'config'        => $args['config'] ?? null,
+			'standalone'    => $args['standalone'] ?? false,
 		);
 
 		return true;
@@ -200,6 +207,9 @@ class QuickPostr_Extensions {
 		}
 		if ( isset( $args['config'] ) && ! is_callable( $args['config'] ) ) {
 			return __( 'config must be callable when given', 'quickpostr' );
+		}
+		if ( isset( $args['standalone'] ) && ! is_bool( $args['standalone'] ) ) {
+			return __( 'standalone must be true or false when given', 'quickpostr' );
 		}
 		return null;
 	}
@@ -264,6 +274,77 @@ class QuickPostr_Extensions {
 				'schema'          => self::compose_schema(),
 			)
 		);
+	}
+
+	/**
+	 * Let a post with no title, content or excerpt through when it carries a
+	 * standalone extension's value.
+	 *
+	 * Core refuses such a post in wp_insert_post(), and it does so before any
+	 * save_callback has run, so the decision has to be made from the request:
+	 * a standalone extension declares that its value is a post in its own
+	 * right (a film logged with no comment). The key being present is enough.
+	 * Core has already validated the value against the extension's schema,
+	 * and whether the post is in fact empty is left to core, which only asks
+	 * the filter when it is. Runs for updates too, because publishing the
+	 * status composer's autosaved draft is an update.
+	 *
+	 * @param \stdClass        $prepared_post The post about to be written.
+	 * @param \WP_REST_Request $request       The REST request.
+	 * @return \stdClass The post, unchanged.
+	 */
+	public function permit_standalone_post( $prepared_post, $request ) {
+		// A permit left by an earlier write in this request (a batch, or an
+		// insert that failed before core reached the check) must not carry over.
+		self::revoke_empty_permit();
+
+		$values = $request->get_param( self::FIELD );
+		if ( is_array( $values ) && self::carries_standalone( $values ) ) {
+			add_filter( 'wp_insert_post_empty_content', array( self::class, 'allow_empty_post' ), 10, 2 );
+		}
+
+		return $prepared_post;
+	}
+
+	/**
+	 * Whether the submitted values include a standalone extension's key.
+	 *
+	 * @param array $values The quickpostr_ext object.
+	 * @return bool
+	 */
+	private static function carries_standalone( array $values ): bool {
+		foreach ( self::$extensions as $name => $extension ) {
+			if ( $extension['standalone'] && array_key_exists( $name, $values ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * One-shot answer to wp_insert_post_empty_content for the permitted post.
+	 *
+	 * Only a `post` uses the permit up: an insert of another type made in
+	 * between keeps core's answer and leaves the permit in place.
+	 *
+	 * @param bool  $maybe_empty Whether core considers the post empty.
+	 * @param array $postarr     The post data.
+	 * @return bool
+	 */
+	public static function allow_empty_post( $maybe_empty, $postarr ) {
+		if ( 'post' !== ( $postarr['post_type'] ?? '' ) ) {
+			return $maybe_empty;
+		}
+
+		self::revoke_empty_permit();
+		return false;
+	}
+
+	/**
+	 * Withdraw the empty-post permit, used or not.
+	 */
+	public static function revoke_empty_permit(): void {
+		remove_filter( 'wp_insert_post_empty_content', array( self::class, 'allow_empty_post' ), 10 );
 	}
 
 	/**

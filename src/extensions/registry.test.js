@@ -25,7 +25,7 @@ describe( 'extension registry', () => {
 	const Chip = () => null;
 
 	it( 'exposes the public API on window.quickpostr', () => {
-		expect( window.quickpostr.apiVersion ).toBe( 1 );
+		expect( window.quickpostr.apiVersion ).toBe( 2 );
 		expect( typeof window.quickpostr.registerExtension ).toBe( 'function' );
 		expect( typeof window.quickpostr.getExtensions ).toBe( 'function' );
 		expect( typeof window.quickpostr.subscribe ).toBe( 'function' );
@@ -47,8 +47,21 @@ describe( 'extension registry', () => {
 		expect( ext.isEmpty( 0 ) ).toBe( false );
 		expect( ext.serialize( 'x' ) ).toBe( 'x' );
 		expect( ext.persist ).toBe( false );
+		expect( ext.standalone ).toBe( false );
 		expect( ext.chip ).toBe( Chip );
 		expect( ext.tray ).toBeNull();
+	} );
+
+	it( 'keeps standalone only when it is exactly true', () => {
+		registry.registerExtension( 'watched', {
+			chip: Chip,
+			standalone: true,
+		} );
+		registry.registerExtension( 'mood', { chip: Chip, standalone: 'yes' } );
+		const byName = Object.fromEntries(
+			registry.getExtensions().map( ( e ) => [ e.name, e.standalone ] )
+		);
+		expect( byName ).toEqual( { watched: true, mood: false } );
 	} );
 
 	it( 'accepts a tray-only extension', () => {

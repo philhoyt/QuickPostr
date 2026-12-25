@@ -33,6 +33,7 @@ add_action( 'quickpostr_register_extensions', function () {
 			'config'        => function () {        // Optional. Lands in quickpostrConfig.extensions.mood.
 				return array( 'popular' => mood_popular_terms( 12 ) );
 			},
+			'standalone'    => false,               // Optional. See "Standalone extensions". Since 0.23.0.
 		)
 	);
 } );
@@ -42,7 +43,7 @@ add_action( 'quickpostr_register_extensions', function () {
 
 - `quickpostr_register_extensions` fires on `init` at priority 20, after post types and taxonomies exist. Registering outside the action also works as long as it happens before `rest_api_init` or before the block renders.
 - The name must match `[a-z0-9-]+` and must be the same in PHP and JS. `title` and `date` are reserved. `geo` is taken when GeoTagr is active: by GeoTagr itself from 0.11.0, and by QuickPostr's built-in fallback chip with an older GeoTagr.
-- `quickpostr_register_extension()` returns `false` and raises a `_doing_it_wrong()` notice for a duplicate name, a bad name, a missing `script`, a `schema` without `type`, or a `save_callback` or `config` that is not callable. Nothing is registered in that case.
+- `quickpostr_register_extension()` returns `false` and raises a `_doing_it_wrong()` notice for a duplicate name, a bad name, a missing `script`, a `schema` without `type`, a `save_callback` or `config` that is not callable, or a `standalone` that is not a boolean. Nothing is registered in that case.
 - `quickpostr_get_extensions()` returns every registered extension keyed by name.
 - Register the script with `wp_register_script()` on `init`; QuickPostr enqueues it, and the style, when the composer renders. A handle that was never registered is skipped and logged under `WP_DEBUG`, and the PHP half keeps working without the chip.
 - A companion that only makes sense inside the composer can declare `Requires Plugins: quickpostr` in its plugin header (WordPress 6.5 and later). One that also works on its own checks `function_exists( 'quickpostr_register_extension' )`.
@@ -75,6 +76,40 @@ Fires after a post flagged as a composer post (`_quickpostr_post` meta) is creat
 
 The flag marks the post, not the request, so this also fires for the status composer's draft autosave (a draft with no extension values) and for later editor saves that go through REST. Check `$post->post_status` and `$saved` as the example does.
 
+### `quickpostr_generated_title`
+
+```php
+add_filter( 'quickpostr_generated_title', function ( string $title, WP_Post $post, WP_REST_Request $request, string $format_term ) {
+	$film = get_post_meta( $post->ID, 'my_film_title', true );
+	return $film ? 'Watched ' . $film : $title;
+}, 10, 4 );
+```
+
+Since 0.23.0. Filters the title QuickPostr generates for a composer post: the opening words of the text, or "Status — {date}" when there is no text. `$format_term` is `status`, `photo`, `video` or `link`.
+
+- It is never applied to a title the author typed in the title chip.
+- Save callbacks have already run when it fires, on create and on update, so build the title from what your callback stored. Do not call an outside service here.
+- Tags are stripped from the result. An empty or non-string result falls back to the generated title.
+- A filtered title is still a generated one: it is hidden on the front end the same way, and shown in the admin, in feeds and to ActivityPub.
+
+### Standalone extensions
+
+Since 0.23.0. A status needs text before it can be posted, and WordPress refuses a post whose title, content and excerpt are all empty. An extension whose value is a post in its own right, such as a film logged with no comment, declares `standalone` in both halves:
+
+```php
+quickpostr_register_extension( 'watched', array( /* … */ 'standalone' => true ) );
+```
+
+```js
+window.quickpostr.registerExtension( 'watched', { /* … */ standalone: true } );
+```
+
+- In status mode the Post button is enabled when the body has text or a standalone extension has a value that will be sent: active in the mode, not `isEmpty`, and `serialize` returned something.
+- On the server, a request whose `quickpostr_ext` carries a standalone extension's key may create or update a post with no title, content or excerpt. The key being present is what counts. Your `save_callback` runs after the post exists, so a value you then reject (an ID you cannot find) still leaves an empty post behind, titled "Status — {date}" unless a `quickpostr_generated_title` filter says otherwise.
+- Photo, video and link posts never needed text, so the flag changes nothing there.
+- Any REST client that can create posts can use this, the same as the rest of the field.
+- On QuickPostr before 0.23.0 both flags are ignored and text stays required. Check `window.quickpostr.apiVersion >= 2` if your UI needs to know.
+
 ## The JS half
 
 ```js
@@ -89,6 +124,7 @@ window.quickpostr.registerExtension( 'mood', {
 	isEmpty: ( value ) => value.length === 0,        // Default: null, undefined or ''.
 	serialize: ( value ) => value.map( ( term ) => term.id ),   // Default: the value as is.
 	persist: false,                      // true keeps the value after posting. Default false.
+	standalone: false,                   // true lets a status post with no text. Default false. Since 0.23.0.
 	chip: MoodChip,                      // Rendered in the meta bar.
 	tray: null,                          // Rendered as a full-width row above the body.
 } );
@@ -100,7 +136,7 @@ window.quickpostr.registerExtension( 'mood', {
 - Order between your script and the composer does not matter. The composer subscribes to the registry, so a chip registered after the composer mounted appears on the next render.
 - Build with `@wordpress/scripts`. React then comes from `wp-element`, the same copy the composer uses, which is what lets your components use hooks inside the composer tree. A companion that bundles its own React breaks hooks.
 - `registerExtension()` returns `false` and warns in the console for a duplicate name, a bad name, or a definition with neither `chip` nor `tray`. It never throws.
-- `window.quickpostr` also exposes `apiVersion` (1), `getExtensions()` (the sorted list) and `subscribe( listener )`.
+- `window.quickpostr` also exposes `apiVersion`, `getExtensions()` (the sorted list) and `subscribe( listener )`. `apiVersion` is 2 since 0.23.0 (the `standalone` flag) and was 1 before. Versions only add, so test `apiVersion >= n`, never equality.
 
 ### What a chip or tray receives
 

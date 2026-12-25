@@ -62,6 +62,14 @@ final class ExtensionsRegistryTest extends TestCase {
 		$this->assertArrayHasKey( 'mood', quickpostr_get_extensions() );
 		$this->assertSame( '', quickpostr_get_extensions()['mood']['style'] );
 		$this->assertNull( quickpostr_get_extensions()['mood']['config'] );
+		$this->assertFalse( quickpostr_get_extensions()['mood']['standalone'] );
+	}
+
+	public function test_standalone_is_kept_when_declared(): void {
+		Functions\expect( '_doing_it_wrong' )->never();
+
+		$this->assertTrue( quickpostr_register_extension( 'watched', $this->valid( array( 'standalone' => true ) ) ) );
+		$this->assertTrue( quickpostr_get_extensions()['watched']['standalone'] );
 	}
 
 	/**
@@ -105,6 +113,7 @@ final class ExtensionsRegistryTest extends TestCase {
 			'missing save_callback'      => array( 'mood', array_diff_key( $valid, array( 'save_callback' => 1 ) ) ),
 			'non-callable save_callback' => array( 'mood', array_merge( $valid, array( 'save_callback' => 'no_such_function_xyz' ) ) ),
 			'non-callable config'        => array( 'mood', array_merge( $valid, array( 'config' => 'no_such_function_xyz' ) ) ),
+			'non-bool standalone'        => array( 'mood', array_merge( $valid, array( 'standalone' => 'yes' ) ) ),
 		);
 	}
 
