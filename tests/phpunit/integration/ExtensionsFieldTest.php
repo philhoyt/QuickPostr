@@ -67,6 +67,15 @@ final class ExtensionsFieldTest extends QuickPostrTestCase {
 					'save_callback' => array( self::class, 'save_flaky' ),
 				)
 			);
+			quickpostr_register_extension(
+				'solo',
+				array(
+					'script'        => 'quickpostr-composer-view',
+					'schema'        => array( 'type' => 'integer' ),
+					'save_callback' => array( self::class, 'save_solo' ),
+					'standalone'    => true,
+				)
+			);
 		}
 
 		// WP_UnitTestCase keeps one REST server for the whole run, and
@@ -101,6 +110,16 @@ final class ExtensionsFieldTest extends QuickPostrTestCase {
 	public static function save_note( $value, WP_Post $post ): void {
 		self::$calls[] = array( 'note', $value, $post->ID );
 		update_post_meta( $post->ID, '_qp_test_note', sanitize_text_field( $value ) );
+	}
+
+	/**
+	 * Fixture: the standalone extension. Records the call.
+	 *
+	 * @param mixed   $value The validated value.
+	 * @param WP_Post $post  The post.
+	 */
+	public static function save_solo( $value, WP_Post $post ): void {
+		self::$calls[] = array( 'solo', $value, $post->ID );
 	}
 
 	/**
@@ -308,6 +327,96 @@ final class ExtensionsFieldTest extends QuickPostrTestCase {
 		$this->assertSame( '41.4993', get_post_meta( $post_id, '_geo_tagr_lat', true ) );
 		$this->assertSame( 'Cleveland', get_post_meta( $post_id, '_geo_tagr_place', true ) );
 		$this->assertArrayHasKey( 'geo', $this->fired[0][1] );
+	}
+
+	/**
+	 * A composer post body with no title and no content.
+	 *
+	 * @param array $ext The quickpostr_ext value; omitted when empty.
+	 * @return array
+	 */
+	private function empty_body( array $ext = array() ): array {
+		$body = array(
+			'title'   => '',
+			'content' => '',
+			'status'  => 'publish',
+			'meta'    => array( '_quickpostr_post' => '1' ),
+		);
+		if ( $ext ) {
+			$body['quickpostr_ext'] = $ext;
+		}
+		return $body;
+	}
+
+	private function permit_is_pending(): bool {
+		return false !== has_filter( 'wp_insert_post_empty_content', array( QuickPostr_Extensions::class, 'allow_empty_post' ) );
+	}
+
+	public function test_an_empty_post_is_created_when_a_standalone_extension_has_a_value(): void {
+		$response = $this->create( $this->empty_body( array( 'solo' => 603 ) ) );
+
+		$this->assertSame( 201, $response->get_status() );
+		$post_id = $response->get_data()['id'];
+		$this->assertSame( '', get_post( $post_id )->post_content );
+		$this->assertSame( array( array( 'solo', 603, $post_id ) ), self::$calls );
+		$this->assertFalse( $this->permit_is_pending() );
+	}
+
+	public function test_an_empty_post_is_still_rejected_without_a_standalone_value(): void {
+		$before = wp_count_posts()->publish;
+
+		$this->assertSame( 'empty_content', $this->create( $this->empty_body() )->as_error()->get_error_code() );
+		$this->assertSame( 'empty_content', $this->create( $this->empty_body( array( 'note' => 'hi' ) ) )->as_error()->get_error_code() );
+		$this->assertSame( $before, wp_count_posts()->publish );
+		$this->assertSame( array(), self::$calls );
+	}
+
+	public function test_a_draft_emptied_of_its_text_can_be_published_with_a_standalone_value(): void {
+		$draft_id = $this->create(
+			array(
+				'title'   => '',
+				'content' => 'autosaved text',
+				'status'  => 'draft',
+				'meta'    => array( '_quickpostr_post' => '1' ),
+			)
+		)->get_data()['id'];
+
+		$request = new WP_REST_Request( 'POST', '/wp/v2/posts/' . $draft_id );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( wp_json_encode( $this->empty_body( array( 'solo' => 603 ) ) ) );
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'publish', get_post_status( $draft_id ) );
+		$this->assertSame( '', get_post( $draft_id )->post_content );
+		$this->assertFalse( $this->permit_is_pending() );
+	}
+
+	public function test_an_unused_permit_does_not_carry_over_to_the_next_write(): void {
+		// A post with text never asks the filter, so the permit goes unused
+		// by the insert and has to be withdrawn afterwards.
+		$body            = $this->composer_body( array( 'solo' => 603 ) );
+		$body['content'] = 'has text';
+		$this->assertSame( 201, $this->create( $body )->get_status() );
+		$this->assertFalse( $this->permit_is_pending() );
+
+		// And one left behind by a write that never completed is withdrawn
+		// before the next request is judged.
+		add_filter( 'wp_insert_post_empty_content', array( QuickPostr_Extensions::class, 'allow_empty_post' ), 10, 2 );
+		$this->assertSame( 'empty_content', $this->create( $this->empty_body() )->as_error()->get_error_code() );
+	}
+
+	public function test_the_permit_ignores_other_post_types(): void {
+		add_filter( 'wp_insert_post_empty_content', array( QuickPostr_Extensions::class, 'allow_empty_post' ), 10, 2 );
+
+		// Core's own answer comes back untouched for another type, and the
+		// permit is still there for the post it was issued for.
+		$this->assertTrue( apply_filters( 'wp_insert_post_empty_content', true, array( 'post_type' => 'attachment' ) ) );
+		$this->assertTrue( $this->permit_is_pending() );
+
+		$this->assertFalse( apply_filters( 'wp_insert_post_empty_content', true, array( 'post_type' => 'post' ) ) );
+		$this->assertFalse( $this->permit_is_pending() );
+		QuickPostr_Extensions::revoke_empty_permit();
 	}
 
 	public function test_the_field_is_write_only(): void {
