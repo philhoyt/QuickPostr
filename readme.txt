@@ -111,6 +111,11 @@ QuickPostr adds suggested text covering all of this under Settings > Privacy > P
 
 == Changelog ==
 
+= 0.23.0 =
+* Added a standalone flag to the extension API. A companion whose value is a post in its own right, such as a film you watched, can let you post a status with no text.
+* Added the quickpostr_generated_title filter so a companion can title a post from what it saved. A title you type yourself is never changed.
+* Changed window.quickpostr.apiVersion to 2.
+
 = 0.22.2 =
 * Fixed the composer placeholder staying visible over the text after resuming a saved draft.
 
