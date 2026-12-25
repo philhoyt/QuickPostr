@@ -140,6 +140,8 @@ class QuickPostr_Extensions {
 	 *     @type array         $schema        JSON Schema for this extension's value; must set 'type'. Required.
 	 *     @type callable      $save_callback Called as ( mixed $value, WP_Post $post ) after the post is inserted. Required.
 	 *     @type callable|null $config        Returns an array for quickpostrConfig.extensions[ $name ]. Optional.
+	 *     @type bool          $standalone    Whether a value alone makes a post worth saving, so a status
+	 *                                        may be posted with no text. Optional, default false. Since 0.23.0.
 	 * }
 	 * @return bool False, with a _doing_it_wrong() notice, when the definition is rejected.
 	 */
@@ -167,6 +169,7 @@ class QuickPostr_Extensions {
 			'schema'        => $args['schema'],
 			'save_callback' => $args['save_callback'],
 			'config'        => $args['config'] ?? null,
+			'standalone'    => $args['standalone'] ?? false,
 		);
 
 		return true;
@@ -200,6 +203,9 @@ class QuickPostr_Extensions {
 		}
 		if ( isset( $args['config'] ) && ! is_callable( $args['config'] ) ) {
 			return __( 'config must be callable when given', 'quickpostr' );
+		}
+		if ( isset( $args['standalone'] ) && ! is_bool( $args['standalone'] ) ) {
+			return __( 'standalone must be true or false when given', 'quickpostr' );
 		}
 		return null;
 	}
