@@ -22,11 +22,65 @@ class QuickPostr_Settings {
 	const OPTION_KEY = 'quickpostr_settings';
 
 	/**
+	 * Most chip keys kept in the saved order.
+	 */
+	const MAX_CHIPS = 50;
+
+	/**
 	 * Register hooks.
 	 */
 	public function init(): void {
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
+		add_filter(
+			'plugin_action_links_' . plugin_basename( QUICKPOSTR_PATH . 'quickpostr.php' ),
+			array( $this, 'add_action_link' )
+		);
+	}
+
+	/**
+	 * Put a Settings link first in the plugin's row on the Plugins screen.
+	 *
+	 * @param array<int|string, string> $links The row's existing action links.
+	 * @return array<int|string, string>
+	 */
+	public function add_action_link( array $links ): array {
+		$settings = sprintf(
+			'<a href="%1$s">%2$s</a>',
+			esc_url( admin_url( 'options-general.php?page=quickpostr' ) ),
+			esc_html__( 'Settings', 'quickpostr' )
+		);
+
+		return array_merge( array( 'settings' => $settings ), $links );
+	}
+
+	/**
+	 * Load the chip order script on this plugin's settings page only.
+	 *
+	 * @param string $hook_suffix The current admin page.
+	 */
+	public function enqueue_admin_assets( string $hook_suffix ): void {
+		if ( 'settings_page_quickpostr' !== $hook_suffix ) {
+			return;
+		}
+
+		$file  = QUICKPOSTR_PATH . 'build/admin/chip-order.asset.php';
+		$asset = file_exists( $file )
+			? require $file
+			: array(
+				'dependencies' => array(),
+				'version'      => QUICKPOSTR_VERSION,
+			);
+
+		wp_enqueue_script(
+			'quickpostr-chip-order',
+			QUICKPOSTR_URL . 'build/admin/chip-order.js',
+			$asset['dependencies'],
+			$asset['version'],
+			array( 'in_footer' => true )
+		);
+		wp_set_script_translations( 'quickpostr-chip-order', 'quickpostr' );
 	}
 
 	/**
@@ -44,6 +98,7 @@ class QuickPostr_Settings {
 			'front_end_edit'        => true,
 			'strip_exif'            => true,
 			'composer_page_id'      => 0,
+			'chip_order'            => array(),
 		);
 	}
 
@@ -153,6 +208,14 @@ class QuickPostr_Settings {
 			'quickpostr',
 			'quickpostr_general'
 		);
+
+		add_settings_field(
+			'chip_order',
+			esc_html__( 'Chip Order', 'quickpostr' ),
+			array( $this, 'field_chip_order' ),
+			'quickpostr',
+			'quickpostr_general'
+		);
 	}
 
 	/**
@@ -189,7 +252,63 @@ class QuickPostr_Settings {
 			'front_end_edit'        => ! empty( $input['front_end_edit'] ),
 			'strip_exif'            => ! empty( $input['strip_exif'] ),
 			'composer_page_id'      => absint( $input['composer_page_id'] ?? 0 ),
+			'chip_order'            => self::sanitize_chip_order( $input ),
 		);
+	}
+
+	/**
+	 * Keep only well-formed chip keys, each once, in the order given.
+	 *
+	 * A key is `title`, `date` or an extension name. Names of extensions that
+	 * are not registered right now are kept: a companion that is switched off
+	 * for a while gets its place back when it returns.
+	 *
+	 * @param array<string, mixed> $input Raw settings from the form; reads its chip_order.
+	 * @return array<int, string>
+	 */
+	public static function sanitize_chip_order( array $input ): array {
+		$keys = $input['chip_order'] ?? null;
+		if ( ! is_array( $keys ) ) {
+			return array();
+		}
+
+		$order = array();
+		foreach ( $keys as $key ) {
+			if ( is_string( $key ) && preg_match( '/^[a-z0-9-]+$/', $key ) && ! in_array( $key, $order, true ) ) {
+				$order[] = $key;
+			}
+		}
+
+		return array_slice( $order, 0, self::MAX_CHIPS );
+	}
+
+	/**
+	 * Every chip the composer can show, in the order it will show them.
+	 *
+	 * Saved keys come first, in their saved order; chips the saved order does
+	 * not mention follow, so a newly activated companion lands at the end.
+	 *
+	 * @return array<string, string> Label keyed by chip key.
+	 */
+	public static function chip_rows(): array {
+		$labels = array(
+			'title' => __( 'Title', 'quickpostr' ),
+			'date'  => __( 'Date', 'quickpostr' ),
+		);
+		foreach ( QuickPostr_Extensions::all() as $name => $extension ) {
+			$labels[ $name ] = '' !== $extension['label']
+				? $extension['label']
+				: ucwords( str_replace( '-', ' ', $name ) );
+		}
+
+		$rows = array();
+		foreach ( (array) self::get()['chip_order'] as $key ) {
+			if ( isset( $labels[ $key ] ) ) {
+				$rows[ $key ] = $labels[ $key ];
+			}
+		}
+
+		return $rows + $labels;
 	}
 
 	// -------------------------------------------------------------------------
@@ -297,6 +416,35 @@ class QuickPostr_Settings {
 		printf(
 			'<p class="description">%s</p>',
 			esc_html__( 'The page containing the Composer block. Used as the PWA start page and the destination when a photo is shared to QuickPostr.', 'quickpostr' )
+		);
+	}
+
+	/**
+	 * Render the chip order list.
+	 *
+	 * Each row carries its key in a hidden input, so the saved order is the
+	 * order of the rows when the form is submitted. The buttons work without
+	 * a pointer; the script only moves rows.
+	 */
+	public function field_chip_order(): void {
+		echo '<ol class="quickpostr-chip-order" style="margin:0 0 8px 1.5em">';
+		foreach ( self::chip_rows() as $key => $label ) {
+			printf(
+				'<li style="margin-bottom:6px"><input type="hidden" name="%1$s[chip_order][]" value="%2$s"><span style="display:inline-block;min-width:10em">%3$s</span> <button type="button" class="button button-small" data-move="up" aria-label="%4$s">&uarr;</button> <button type="button" class="button button-small" data-move="down" aria-label="%5$s">&darr;</button></li>',
+				esc_attr( self::OPTION_KEY ),
+				esc_attr( $key ),
+				esc_html( $label ),
+				/* translators: %s: chip name, e.g. Date. */
+				esc_attr( sprintf( __( 'Move %s up', 'quickpostr' ), $label ) ),
+				/* translators: %s: chip name, e.g. Date. */
+				esc_attr( sprintf( __( 'Move %s down', 'quickpostr' ), $label ) )
+			);
+		}
+		echo '</ol>';
+
+		printf(
+			'<p class="description">%s</p>',
+			esc_html__( 'The order of the chips above the composer. A chip only appears in the modes it supports, and a newly activated companion is added at the end.', 'quickpostr' )
 		);
 	}
 

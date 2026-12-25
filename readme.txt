@@ -111,6 +111,11 @@ QuickPostr adds suggested text covering all of this under Settings > Privacy > P
 
 == Changelog ==
 
+= 0.24.0 =
+* Added a Settings link to QuickPostr's row on the Plugins screen.
+* Added a Chip Order setting. Choose the order of the title, date and companion chips above the composer.
+* Added an optional label to the extension API, so a companion can name its chip in the Chip Order list.
+
 = 0.23.0 =
 * Added a standalone flag to the extension API. A companion whose value is a post in its own right, such as a film you watched, can let you post a status with no text.
 * Added the quickpostr_generated_title filter so a companion can title a post from what it saved. A title you type yourself is never changed.

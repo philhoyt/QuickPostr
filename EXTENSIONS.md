@@ -34,6 +34,7 @@ add_action( 'quickpostr_register_extensions', function () {
 				return array( 'popular' => mood_popular_terms( 12 ) );
 			},
 			'standalone'    => false,               // Optional. See "Standalone extensions". Since 0.23.0.
+			'label'         => __( 'Mood', 'mood' ), // Optional. Name shown under Settings > QuickPostr > Chip Order. Since 0.24.0.
 		)
 	);
 } );
@@ -118,7 +119,7 @@ import { MoodChip } from './MoodChip';
 
 window.quickpostr.registerExtension( 'mood', {
 	label: __( 'Mood', 'mood' ),
-	priority: 30,                        // Built-ins: title 10, date 20, geo 25. Default 50.
+	priority: 30,                        // Built-ins: title 10, date 20, geo 25. Default 50. A saved Chip Order wins.
 	modes: [ 'status', 'photo', 'video', 'link' ],   // Default: all four.
 	initialValue: () => [],              // Default: () => null.
 	isEmpty: ( value ) => value.length === 0,        // Default: null, undefined or ''.

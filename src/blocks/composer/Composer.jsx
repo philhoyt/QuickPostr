@@ -14,7 +14,8 @@ import TitleChip from './components/TitleChip.jsx';
 import usePwaShare from './usePwaShare.js';
 import useExtensions from './useExtensions.js';
 import useExtensionValues from './hooks/useExtensionValues.js';
-import ExtensionChips from './ExtensionChips.jsx';
+import ExtensionChip from './ExtensionChip.jsx';
+import { orderChips } from './extensions/chipOrder.js';
 import ExtensionTray from './ExtensionTray.jsx';
 import {
 	collectExtensionFields,
@@ -184,6 +185,57 @@ export default function Composer() {
 		...( mode === 'photo' ? { initialPhoto: sharedPhoto } : {} ),
 	};
 
+	// Built-ins first, then companions by priority: the order the bar has
+	// when the site has saved none under Settings > QuickPostr > Chip Order.
+	const chips = orderChips(
+		[
+			{
+				key: 'title',
+				node: (
+					<TitleChip
+						key="title"
+						value={ titleOverride }
+						onChange={ setTitleOverride }
+						autoTitle={ composerState.autoTitle }
+						disabled={ composerState.busy }
+						isOpen={ openChip === 'title' }
+						onToggle={ () => toggleChip( 'title' ) }
+					/>
+				),
+			},
+			{
+				key: 'date',
+				node: (
+					<DateChip
+						key="date"
+						value={ postDate }
+						onChange={ setPostDate }
+						canSchedule={ canSchedule }
+						isOpen={ openChip === 'date' }
+						onToggle={ () => toggleChip( 'date' ) }
+					/>
+				),
+			},
+			...extensions.map( ( extension ) => ( {
+				key: extension.name,
+				node: (
+					<ExtensionChip
+						key={ `ext:${ extension.name }` }
+						extension={ extension }
+						extensions={ extensions }
+						extValues={ extValues }
+						setExtValue={ setExtValue }
+						openChip={ openChip }
+						toggleChip={ toggleChip }
+						context={ extensionContext }
+						configs={ config.extensions }
+					/>
+				),
+			} ) ),
+		],
+		config.chipOrder
+	);
+
 	return (
 		<div className="qp-composer">
 			<header className="qp-composer__header">
@@ -193,30 +245,7 @@ export default function Composer() {
 			<ModeBar mode={ mode } onSelect={ handleSelectMode } />
 
 			<div className="qp-composer__meta-bar" ref={ metaBarRef }>
-				<TitleChip
-					value={ titleOverride }
-					onChange={ setTitleOverride }
-					autoTitle={ composerState.autoTitle }
-					disabled={ composerState.busy }
-					isOpen={ openChip === 'title' }
-					onToggle={ () => toggleChip( 'title' ) }
-				/>
-				<DateChip
-					value={ postDate }
-					onChange={ setPostDate }
-					canSchedule={ canSchedule }
-					isOpen={ openChip === 'date' }
-					onToggle={ () => toggleChip( 'date' ) }
-				/>
-				<ExtensionChips
-					extensions={ extensions }
-					extValues={ extValues }
-					setExtValue={ setExtValue }
-					openChip={ openChip }
-					toggleChip={ toggleChip }
-					context={ extensionContext }
-					configs={ config.extensions }
-				/>
+				{ chips.map( ( chip ) => chip.node ) }
 			</div>
 
 			<ExtensionTray

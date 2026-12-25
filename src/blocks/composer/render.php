@@ -88,6 +88,7 @@ $qp_config = array(
 $qp_extensions = new QuickPostr_Extensions();
 $qp_extensions->enqueue_assets();
 $qp_config['extensions'] = $qp_extensions->config_for_js();
+$qp_config['chipOrder']  = array_values( (array) QuickPostr_Settings::get()['chip_order'] );
 
 // The media modal backs the photo and video library pickers. Every composer
 // can switch to those modes without a reload, so it loads whenever the user
