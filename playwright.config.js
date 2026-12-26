@@ -3,11 +3,41 @@
  *
  * Extends the @wordpress/scripts base config. That config derives the base
  * URL, the `webServer` port it waits on and the REST login target from
- * WP_BASE_URL, and defaults it to the old wp-env tests port (8889). The E2E
- * environment in .wp-env.json serves 8888, so the variable is set before the
- * base config is loaded rather than overriding `use.baseURL` afterwards.
+ * WP_BASE_URL, and defaults it to the old wp-env tests port (8889). The
+ * variable is therefore set before the base config is loaded rather than
+ * overriding `use.baseURL` afterwards.
+ *
+ * The port comes from the same place wp-env reads it, so `npm run test:e2e`
+ * needs no arguments on a machine that moved the site off 8888:
+ * WP_BASE_URL, then WP_ENV_PORT, then the gitignored .wp-env.override.json,
+ * then .wp-env.json.
  */
-process.env.WP_BASE_URL ??= 'http://localhost:8888';
+const fs = require( 'node:fs' );
+const path = require( 'node:path' );
+
+/**
+ * The `port` key of a wp-env config file next to this one.
+ *
+ * @param {string} file File name, e.g. '.wp-env.json'.
+ * @return {number|undefined} The port, or undefined when the file or key is absent.
+ */
+function wpEnvPort( file ) {
+	try {
+		return JSON.parse(
+			fs.readFileSync( path.join( __dirname, file ), 'utf8' )
+		).port;
+	} catch {
+		return undefined;
+	}
+}
+
+const port =
+	process.env.WP_ENV_PORT ||
+	wpEnvPort( '.wp-env.override.json' ) ||
+	wpEnvPort( '.wp-env.json' ) ||
+	8888;
+
+process.env.WP_BASE_URL ??= `http://localhost:${ port }`;
 
 const baseConfig = require( '@wordpress/scripts/config/playwright.config.js' );
 
