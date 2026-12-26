@@ -7,7 +7,13 @@
  * block editor on purpose, so a block that fails to register, insert or save
  * fails here.
  */
-const { test, expect, FEED_BLOCKS, forceDelete } = require( '../fixtures' );
+const {
+	test,
+	expect,
+	FEED_BLOCKS,
+	forceDeleteMatching,
+	deleteE2eDrafts,
+} = require( '../fixtures' );
 
 test.describe( 'Core flow', () => {
 	test( 'places the composer in the editor, posts from the front end, and shows the post to visitors', async ( {
@@ -18,17 +24,22 @@ test.describe( 'Core flow', () => {
 		browser,
 		baseURL,
 	} ) => {
-		const text = `E2E core flow ${ Date.now() }`;
-		let composerPageId = null;
-		let feedPageId = null;
+		// Every record this spec creates carries the stamp, so the cleanup
+		// can find them by it even when the spec fails before it has an ID.
+		const stamp = String( Date.now() );
+		const text = `E2E core flow ${ stamp }`;
+		const composerTitle = `E2E core flow composer ${ stamp }`;
 		let postId = null;
 		let visitor = null;
 
 		try {
+			// A draft left by a failed spec would bring up the resume banner.
+			await deleteE2eDrafts( requestUtils );
+
 			// 1. Place the block through the inserter and publish the page.
 			await admin.createNewPost( {
 				postType: 'page',
-				title: 'E2E core flow composer',
+				title: composerTitle,
 			} );
 
 			await page
@@ -52,7 +63,7 @@ test.describe( 'Core flow', () => {
 				editor.canvas.locator( '.block-editor-warning' )
 			).toHaveCount( 0 );
 
-			composerPageId = await editor.publishPost();
+			const composerPageId = await editor.publishPost();
 			expect( composerPageId ).toBeTruthy();
 
 			// What was saved is the block and nothing else.
@@ -108,12 +119,10 @@ test.describe( 'Core flow', () => {
 
 			// 3. A logged-out visitor sees it, on its own URL and in a feed.
 			const feedPage = await requestUtils.createPage( {
-				title: 'E2E core flow feed',
+				title: `E2E core flow feed ${ stamp }`,
 				content: FEED_BLOCKS,
 				status: 'publish',
 			} );
-			feedPageId = feedPage.id;
-
 			visitor = await browser.newContext( {
 				baseURL,
 				storageState: { cookies: [], origins: [] },
@@ -133,8 +142,14 @@ test.describe( 'Core flow', () => {
 					.getByText( text, { exact: true } )
 			).toBeVisible();
 
-			// The composer itself stays hidden from visitors.
-			await visitorPage.goto( savedPage.link );
+			// The composer itself stays hidden from visitors. The status and
+			// title prove the page rendered, so the missing root is not just
+			// a 404 or an error page.
+			const composerVisit = await visitorPage.goto( savedPage.link );
+			expect( composerVisit.status() ).toBe( 200 );
+			await expect( visitorPage ).toHaveTitle(
+				new RegExp( composerTitle )
+			);
 			await expect(
 				visitorPage.locator( '.quickpostr-composer-root' )
 			).toHaveCount( 0 );
@@ -142,15 +157,8 @@ test.describe( 'Core flow', () => {
 			if ( visitor ) {
 				await visitor.close();
 			}
-			if ( postId ) {
-				await forceDelete( requestUtils, 'posts', postId );
-			}
-			if ( feedPageId ) {
-				await forceDelete( requestUtils, 'pages', feedPageId );
-			}
-			if ( composerPageId ) {
-				await forceDelete( requestUtils, 'pages', composerPageId );
-			}
+			await forceDeleteMatching( requestUtils, 'posts', stamp );
+			await forceDeleteMatching( requestUtils, 'pages', stamp );
 		}
 	} );
 } );
