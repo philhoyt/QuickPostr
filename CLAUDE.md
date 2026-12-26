@@ -53,8 +53,11 @@ Both files pin `core` to `WordPress/WordPress#7.2` and `phpVersion` to the
 plugin minimum. `/wp-compat` is what moves those deliberately.
 
 If another wp-env project already holds those ports, set `port` in the
-gitignored `.wp-env.override.json` / `.wp-env.phpunit.override.json` and run
-E2E with `WP_BASE_URL=http://localhost:<port> npm run test:e2e`. Both configs
+gitignored `.wp-env.override.json` / `.wp-env.phpunit.override.json`.
+`npm run test:e2e` takes no arguments either way: `wp-scripts test-e2e` loads
+the wp-env config, override file included, and sets `WP_BASE_URL` from its
+port (an existing `WP_BASE_URL` wins). `playwright.config.js` repeats that
+lookup only so a direct `npx playwright test` hits the same site. Both configs
 set `testsEnvironment: false`, so each one starts a single site.
 
 The E2E config uses `plugins: ["."]` so wp-env activates the plugin itself;
@@ -65,12 +68,30 @@ PHPUnit is pinned to ^9.6 because the WordPress core test library caps
 there — `yoast/phpunit-polyfills` supports at most PHPUnit 12, and
 wordpress-develop pins polyfills to ^1.1, which tops out at 9.
 
+## Before calling a change done
+
+A change is not done until the E2E suite passes. It drives a real browser
+against the wp-env site and takes about 20 seconds:
+
+```bash
+npm run build      # the site serves build/, so rebuild after any src/ change
+npm run test:e2e   # starts wp-env if it is not running; needs Docker
+```
+
+Quote the last line of its output (`N passed`) when reporting the change. If a
+spec fails, fix the code or report the failure; do not loosen the spec to get
+it green. `tests/e2e/specs/core-flow.spec.js` is the main flow (place the
+Composer in the editor, post from the front end, a visitor sees the post). A
+new user-facing feature gets a spec of its own in `tests/e2e/specs/`, built on
+the fixtures in `tests/e2e/fixtures.js`.
+
 ## Before every commit — checklist
 
 Run both linters and confirm they are clean before committing:
 
 ```bash
 composer lint
+npm run lint:js
 ```
 
 Manual smoke tests (load the plugin in a browser):

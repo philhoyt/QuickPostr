@@ -50,6 +50,61 @@ async function forceDelete( requestUtils, type, id ) {
 	} );
 }
 
+/**
+ * Delete the status drafts the suite itself left behind.
+ *
+ * The composer autosaves a draft while typing and offers to resume it on the
+ * next visit. A spec that failed mid-way leaves one behind, and the banner
+ * then changes what the next spec sees. Only drafts whose text starts with
+ * "E2E" are the suite's; anything else on the site is left alone.
+ *
+ * @param {import('@wordpress/e2e-test-utils-playwright').RequestUtils} requestUtils
+ */
+async function deleteE2eDrafts( requestUtils ) {
+	const drafts = await requestUtils.rest( {
+		path: '/wp/v2/posts',
+		params: {
+			status: 'draft',
+			search: 'E2E',
+			per_page: 100,
+			context: 'edit',
+		},
+	} );
+	for ( const draft of drafts ) {
+		await forceDelete( requestUtils, 'posts', draft.id );
+	}
+}
+
+/**
+ * Force-delete every post or page matching a search term, whatever its
+ * status. For a spec's `finally`: it finds records by the unique text the
+ * spec gave them, so it still works when the spec failed before it learned
+ * their IDs, and one failed delete does not skip the rest.
+ *
+ * @param {import('@wordpress/e2e-test-utils-playwright').RequestUtils} requestUtils
+ * @param {string}                                                      type         REST collection, e.g. 'posts' or 'pages'.
+ * @param {string}                                                      search       Text unique to the spec run.
+ */
+async function forceDeleteMatching( requestUtils, type, search ) {
+	let records = [];
+	try {
+		records = await requestUtils.rest( {
+			path: `/wp/v2/${ type }`,
+			params: {
+				search,
+				status: 'publish,draft,pending,private,future',
+				per_page: 100,
+				context: 'edit',
+			},
+		} );
+	} catch {}
+	for ( const record of records ) {
+		try {
+			await forceDelete( requestUtils, type, record.id );
+		} catch {}
+	}
+}
+
 const test = base.extend( {
 	/**
 	 * A published page containing only the composer block.
@@ -57,22 +112,7 @@ const test = base.extend( {
 	 * @type {{ id: number, link: string }}
 	 */
 	composerPage: async ( { requestUtils }, provide ) => {
-		// The composer autosaves a draft while typing and offers to resume it
-		// on the next visit. A spec that failed mid-way leaves one behind, and
-		// the banner then changes what the next spec sees. Clear only drafts
-		// the suite itself created (their text starts with "E2E").
-		const drafts = await requestUtils.rest( {
-			path: '/wp/v2/posts',
-			params: {
-				status: 'draft',
-				search: 'E2E',
-				per_page: 100,
-				context: 'edit',
-			},
-		} );
-		for ( const draft of drafts ) {
-			await forceDelete( requestUtils, 'posts', draft.id );
-		}
+		await deleteE2eDrafts( requestUtils );
 
 		const page = await requestUtils.createPage( {
 			title: 'E2E composer',
@@ -114,4 +154,12 @@ const test = base.extend( {
 	},
 } );
 
-module.exports = { test, expect, COMPOSER_BLOCK, FEED_BLOCKS, forceDelete };
+module.exports = {
+	test,
+	expect,
+	COMPOSER_BLOCK,
+	FEED_BLOCKS,
+	forceDelete,
+	forceDeleteMatching,
+	deleteE2eDrafts,
+};
