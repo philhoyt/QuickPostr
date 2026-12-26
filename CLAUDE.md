@@ -54,10 +54,11 @@ plugin minimum. `/wp-compat` is what moves those deliberately.
 
 If another wp-env project already holds those ports, set `port` in the
 gitignored `.wp-env.override.json` / `.wp-env.phpunit.override.json`.
-`playwright.config.js` reads the E2E port from the override file, then from
-`.wp-env.json`, so `npm run test:e2e` takes no arguments either way
-(`WP_BASE_URL` still wins if set). Both configs set `testsEnvironment: false`,
-so each one starts a single site.
+`npm run test:e2e` takes no arguments either way: `wp-scripts test-e2e` loads
+the wp-env config, override file included, and sets `WP_BASE_URL` from its
+port (an existing `WP_BASE_URL` wins). `playwright.config.js` repeats that
+lookup only so a direct `npx playwright test` hits the same site. Both configs
+set `testsEnvironment: false`, so each one starts a single site.
 
 The E2E config uses `plugins: ["."]` so wp-env activates the plugin itself;
 the PHPUnit config only maps the directory, because the integration bootstrap

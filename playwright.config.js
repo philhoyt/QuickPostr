@@ -7,10 +7,12 @@
  * variable is therefore set before the base config is loaded rather than
  * overriding `use.baseURL` afterwards.
  *
- * The port comes from the same place wp-env reads it, so `npm run test:e2e`
- * needs no arguments on a machine that moved the site off 8888:
- * WP_BASE_URL, then WP_ENV_PORT, then the gitignored .wp-env.override.json,
- * then .wp-env.json.
+ * `npm run test:e2e` does not need the lookup below: `wp-scripts test-e2e`
+ * loads the wp-env config, override file included, and sets WP_BASE_URL
+ * itself. The lookup is for a direct `npx playwright test`, so that it hits
+ * the same site on a machine that moved it off 8888. Order: WP_BASE_URL,
+ * then WP_ENV_PORT, then the gitignored .wp-env.override.json, then
+ * .wp-env.json.
  */
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
